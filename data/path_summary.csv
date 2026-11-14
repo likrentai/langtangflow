@@ -1,0 +1,8 @@
+stretch,building,bridge_road,bridge_foot,hydro,dam,main_road_km
+Collapse to Rasuwagadhi,2,0,0,0,0,0.2
+Rasuwagadhi to Syabrubesi,8,0,0,1,0,1.3
+Syabrubesi to Betrawati,421,11,2,5,0,2.8
+Betrawati to Malekhu,520,11,12,1,4,36.2
+Malekhu to Muglin,523,11,19,0,1,29.5
+Muglin to Gaidakot,269,28,7,0,0,25.9
+Total,1743,61,40,7,5,95.9
