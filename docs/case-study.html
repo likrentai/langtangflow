@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seven hours to the plains: the 2026 Langtang debris flow, reconstructed in open data</title>
+<meta name="description" content="A case study of a 2D map, a 3D view and five Python notebooks that replay the 26 August 2026 Langtang rock-ice avalanche and debris flow down 205 km of river, from the collapse to the plains at Gaidakot.">
+<style>
+/* Fonts are stored next to this page (docs/fonts), both under the SIL Open Font License */
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-grotesque-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-grotesque-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("fonts/newsreader-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("fonts/newsreader-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("fonts/newsreader-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  --ink: #1d2433;        /* body text */
+  --muted: #5b6474;      /* captions and notes */
+  --track: #d8c7a6;      /* the river in the margin: pale silt */
+  --head: #4a3a2c;       /* headings: wet debris, dark grey-brown */
+  --flow: #9a5a22;       /* the flow, a deep version of the debris-flood brown */
+  --water: #1f6f96;      /* water: the barrier lake and the gauges */
+  --paper: #ffffff;
+  --rule: #ebe6df;
+  --sans: "Bricolage Grotesque", "Segoe UI", Helvetica, Arial, sans-serif;
+  --serif: "Newsreader", Georgia, "Times New Roman", serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 19px; line-height: 1.65; }
+a { color: var(--head); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 3px solid var(--water); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------- Opening ---------- */
+.opening { max-width: 1080px; margin: 0 auto; padding: 56px 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
+.opening h1 { font-family: var(--sans); font-weight: 700; font-size: 3.2rem; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 20px; color: var(--head); }
+.standfirst { font-size: 1.25rem; line-height: 1.5; margin: 0 0 24px; max-width: 34em; }
+.byline { font-family: var(--sans); font-weight: 600; font-size: 0.95rem; color: var(--muted); margin: 0 0 16px; }
+.links { list-style: none; margin: 0; padding: 0; font-family: var(--sans); font-weight: 600; font-size: 0.95rem; }
+.links li { margin: 6px 0; }
+.lead { margin: 0; }
+.lead img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { font-size: 0.85rem; line-height: 1.45; color: var(--muted); margin-top: 8px; font-style: italic; }
+
+/* ---------- The river: each section sits on a winding river in the margin ---------- */
+.line { max-width: 1080px; margin: 0 auto; padding: 8px 24px 64px; }
+.line-inner { position: relative; padding-left: 64px; max-width: 800px; margin-left: -64px; }   /* the river sits in the margin, so text lines up with the title */
+.line-inner::before { /* a thin river winding down the page */
+  content: ""; position: absolute; left: 7px; top: 18px; bottom: 30px; width: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='64' viewBox='0 0 20 64'%3E%3Cpath d='M10 0 C 18 16, 18 16, 10 32 S 2 48, 10 64' fill='none' stroke='%23d8c7a6' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center top / 20px 64px repeat-y;
+}
+section { position: relative; margin-top: 48px; }
+h2 { font-family: var(--sans); font-weight: 700; font-size: 1.6rem; line-height: 1.2; color: var(--head); margin: 0 0 12px; }
+h2::before { /* each section is a boulder carried by the flow */
+  content: ""; position: absolute; left: -61px; top: 3px; width: 28px; height: 23px;
+  border-radius: 46% 54% 40% 60% / 58% 44% 56% 42%; background: var(--head); box-shadow: 0 0 0 4px var(--paper);
+}
+h3 { font-family: var(--sans); font-weight: 600; font-size: 1.15rem; line-height: 1.3; margin: 32px 0 6px; position: relative; color: var(--ink); }
+h3::before { /* a pebble for each finding */
+  content: ""; position: absolute; left: -54px; top: 6px; width: 15px; height: 12px;
+  border-radius: 55% 45% 60% 40% / 50% 60% 40% 50%; background: var(--head); box-shadow: 0 0 0 3px var(--paper);
+}
+h3.flow::before { background: var(--flow); }
+h3.water::before { background: var(--water); }
+p { margin: 0 0 14px; max-width: 40em; }
+.figure-line { font-family: var(--sans); margin: 4px 0 10px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.figure-line b { font-weight: 700; font-size: 2rem; line-height: 1; color: var(--head); }
+.figure-line.flow b { color: var(--flow); }
+.figure-line.water b { color: var(--water); }
+.figure-line span { font-weight: 600; font-size: 0.95rem; color: var(--muted); }
+ul.plain { margin: 0 0 14px; padding-left: 1.1em; max-width: 40em; }
+ul.plain li { margin: 6px 0; }
+.wide { margin: 18px 0 8px; }
+.wide img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.wide.chart a { display: block; cursor: zoom-in; }
+.wide.chart.short { margin-top: 4px; }
+table { border-collapse: collapse; font-family: var(--sans); font-size: 0.92rem; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 18px; }
+td.num + td.num, th + th, td.num + td:not(.num) { padding-left: 18px; }
+td.num.flow { color: var(--flow); font-weight: 700; }
+td.est { color: var(--muted); font-style: italic; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+td.num.water { color: var(--water); font-weight: 700; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.terminus { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 0.9rem; color: var(--muted); }
+
+/* ---------- Chart pop-out: a click opens the chart over the page, a click or Esc closes it ---------- */
+#zoom { position: fixed; inset: 0; z-index: 50; background: rgba(20, 16, 12, 0.82); display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
+#zoom.on { display: flex; }
+#zoom img { max-width: 100%; max-height: 100%; background: #fff; border-radius: 4px; box-shadow: 0 6px 30px rgba(0,0,0,0.5); }
+#zoom .close { position: absolute; top: 14px; right: 18px; font-family: var(--sans); font-weight: 600; font-size: 0.95rem; color: #fff; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.5); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 900px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-top: 32px; }
+  .opening h1 { font-size: 2.4rem; }
+  .lead { max-width: 420px; }
+  .line-inner { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 17px; }
+  .opening, .line { padding-left: 16px; padding-right: 16px; }
+  .line-inner { padding-left: 36px; }
+  .line-inner::before { left: 0; width: 14px; background-size: 14px 48px; }
+  h2::before { left: -38px; width: 20px; height: 16px; top: 5px; }
+  h3::before { left: -33px; width: 11px; height: 9px; }
+  table { font-size: 0.85rem; }
+  th, td { padding-right: 10px; }
+}
+
+/* ---------- PDF and printing ---------- */
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+@media print {
+  #zoom { display: none !important; }
+  body { font-size: 10pt; line-height: 1.4; }
+  a { color: var(--ink); text-decoration: none; }
+  .opening { grid-template-columns: minmax(0, 1fr) 70mm; gap: 8mm; padding: 0 0 4mm; max-width: none; }
+  .opening h1 { font-size: 26pt; }
+  .standfirst { font-size: 12.5pt; }
+  .web-link { display: none; }
+  .line { padding: 0; max-width: none; }
+  .line-inner { max-width: none; margin-left: 0; }
+  section { margin-top: 4mm; }
+  p, ul.plain li { orphans: 3; widows: 3; }
+  h2 { font-size: 15pt; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin-top: 4mm; break-after: avoid; }
+  .figure-line b { font-size: 17pt; }
+  .wide { break-inside: avoid; }
+  .wide img { max-height: 52mm; width: auto; max-width: 100%; }
+  tr:first-child { break-after: avoid; }
+  table { break-inside: avoid; font-size: 8.4pt; margin: 1mm 0 3mm; }
+  table.list { break-inside: auto; }
+  tr { break-inside: avoid; }
+  .figure-line { break-inside: avoid; }
+  .table-wrap { overflow: visible; }   /* a scrolling box cannot be split across pages */
+  .wide.small img { max-height: 34mm; }
+  .wide.tiny img { max-height: 34mm; }
+  .wide.strip img { max-height: 58mm; }
+  .wide.chart img { max-height: 64mm; width: 100%; height: auto; }
+  .wide.chart.short img { max-height: 40mm; }
+  th, td { padding: 1mm 4mm 1mm 0; }
+  td.num, td.num + td.num, th + th, td.num + td:not(.num) { padding-left: 5mm; }
+  td:first-child { white-space: nowrap; }
+  table.list td:first-child { white-space: normal; }
+  .figure-line span { font-size: 9pt; }
+  .terminus { margin-top: 4mm; padding-top: 2mm; font-size: 8.5pt; }
+  .links a[href^="http"]::after { content: " (" attr(href) ")"; font-weight: 400; color: var(--muted); }
+}
+</style>
+</head>
+<body>
+
+<header class="opening">
+  <div>
+    <h1>Seven hours to the plains: the 2026 Langtang debris flow, reconstructed in open data</h1>
+    <p class="standfirst">At 08:37 on 26 August 2026, rock and ice broke away from Langtang Lirung and poured into the rivers below. Seven hours later the flood reached the plains at Gaidakot, 205 km downstream. This project replays that journey in slow motion on a map and in 3D, using only open data. How fast did it travel, how much warning did each town get, and what lay in its way?</p>
+    <p class="byline">Lik Ren Tai, November 2026</p>
+    <ul class="links">
+      <li><a href="https://likrentai.github.io/langtangflow/">Open the 2D map</a></li>
+      <li><a href="https://likrentai.github.io/langtangflow/cesium.html">Open the 3D view (desktop)</a></li>
+      <li><a href="https://github.com/likrentai/langtangflow">Code, notebooks and data notes on GitHub</a></li>
+      <li class="web-link"><a href="case-study.pdf">Download this case study as a PDF</a></li>
+    </ul>
+  </div>
+  <figure class="lead">
+    <img src="images/cs_lead.jpg" width="800" height="450" alt="The 2D map at 09:20: a brown ribbon of debris runs down a forested valley on satellite imagery and reaches the town of Betrawati, with Trishuli and Devighat still ahead of it to the south">
+    <figcaption>The 2D map at 09:20, 43 minutes after the collapse: the front reaches Betrawati, 66 km down. Trishuli and Devighat, further south, are still ahead of it.</figcaption>
+  </figure>
+</header>
+
+<main class="line">
+<div class="line-inner">
+
+<section>
+  <h2>The question</h2>
+  <p>Seismometers around the world recorded the collapse on Langtang Lirung at 08:37 Nepal time. The mass of rock and ice, about 100 million cubic metres by most estimates, fell into the Lhende Khola, crossed into the Bhote Koshi near the Chinese border and then ran down the Trishuli and Narayani rivers towards the plains. Gauges, border staff and the authorities recorded when it passed a handful of places along the way.</p>
+  <p>This is a visual reconstruction, not a scientific model. The aim is to make the event easy to follow: a thin, fast flow at the top that grows wider and slower downstream, ripples at each town as it arrives, and satellite pictures from before and after at five stops. Alongside the animation, a few simple measures are worked out from open data: the drop and the speed between reported times, the warning each town had, and what was mapped close to the river.</p>
+</section>
+
+<section>
+  <h2>The data</h2>
+  <div class="table-wrap"><table class="list">
+    <tr><th>What</th><th>Source</th><th>Used for</th></tr>
+    <tr><td>Rivers, buildings, bridges, roads, hydropower and dams</td><td>OpenStreetMap, through Overpass and the Geofabrik Nepal extract</td><td>The river line (205 km) and what lay along it</td></tr>
+    <tr><td>Elevation</td><td>Mapzen Terrarium tiles (open data on AWS)</td><td>The river bed profile and the fall per stretch</td></tr>
+    <tr><td>Times the flow passed named places</td><td>Gauge records of Nepal's Department of Hydrology and Meteorology (via the public timeline), ADRC, the Ocean Policy Research Institute, ICIMOD, USGS</td><td>Seven anchor times from 08:37 to 15:30</td></tr>
+    <tr><td>Satellite pictures before and after</td><td>Copernicus Sentinel-2, through the Earth Search catalogue</td><td>Before and after views at five stops</td></tr>
+    <tr><td>The barrier lake and the flow's character</td><td>Kathmandu Post, Down To Earth, PreventionWeb, an EarthArXiv preprint</td><td>The epilogue and the flow stages</td></tr>
+    <tr><td>Base maps</td><td>Esri World Imagery; Cesium World Terrain and Bing aerial imagery via Cesium ion</td><td>The 2D and 3D backgrounds</td></tr>
+  </table></div>
+  <p>Every anchor time is listed with its source and how firm it is (instrument, two sources, or a single report). Between the anchors, the motion of the front is designed, not measured.</p>
+</section>
+
+<section>
+  <h2>Two views, five notebooks</h2>
+  <div class="table-wrap"><table class="list">
+    <tr><th>Page</th><th>What it shows</th></tr>
+    <tr><td>2D map (MapLibre and deck.gl)</td><td>The flow on satellite imagery or relief, with particles, ripples at towns, a fading mud stain, an elevation strip, running counts of what the flow passed, timed captions, satellite stops and the barrier lake epilogue.</td></tr>
+    <tr><td>3D view (CesiumJS)</td><td>The same story draped on real terrain, with the camera following the front from a height and angle the viewer chooses. Best on a desktop.</td></tr>
+    <tr><td>Notebooks (Python)</td><td>00 the river line; 01 the elevation profile; 02 what lay in the path; 03 the satellite pictures; 04 the stills, filmstrip and animation for this page.</td></tr>
+  </table></div>
+  <figure class="wide small">
+    <img src="images/cs_pages.jpg" width="1612" height="450" alt="Left: the 2D map at 10:40, a wide pale brown flow winding through green hills to Galchhi. Right: the 3D view at 09:20, a darker brown flow draped on steep terrain reaching Betrawati, with Trishuli and Devighat to the south">
+    <figcaption>Left: the 2D map at 10:40, as the muddy flood reaches Galchhi. Right: the 3D view at 09:20, the flow draped on Cesium World Terrain at Betrawati.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>What the reconstruction shows</h2>
+
+  <h3>The border had seven minutes, Syabrubesi twelve</h3>
+  <div class="figure-line"><b>7 min</b><span>from the collapse to the border port at Rasuwagadhi, 21 km down (about 180 km/h on average)</span></div>
+  <p>The first 35 km are the story of the morning. The port at Rasuwagadhi was hit about seven minutes after the seismic signal, and the gauge at Syabrubesi stopped sending data at 08:50, about twelve minutes after the collapse. Further down, the warning grew from minutes to hours: about 43 minutes at Betrawati, two hours at Galchhi and almost seven at Gaidakot.</p>
+  <div class="table-wrap"><table class="list">
+    <tr><th>Place</th><th style="text-align:right">km</th><th style="text-align:right">Front arrives</th><th style="text-align:right">After collapse</th><th>Basis</th></tr>
+    <tr><td>Rasuwagadhi (border)</td><td class="num">21</td><td class="num flow">08:44</td><td class="num">7 min</td><td>Port destroyed (OPRI)</td></tr>
+    <tr><td>Syabrubesi</td><td class="num">35</td><td class="num flow">08:49</td><td class="num">12 min</td><td>Gauge silent from 08:50</td></tr>
+    <tr><td>Betrawati</td><td class="num">66</td><td class="num flow">09:20</td><td class="num">43 min</td><td>Gauge silent; ADRC</td></tr>
+    <tr><td class="est">Trishuli</td><td class="num">74</td><td class="num est">~09:36</td><td class="num est">1 h</td><td class="est">Estimated</td></tr>
+    <tr><td class="est">Galchhi</td><td class="num">102</td><td class="num est">~10:37</td><td class="num est">2 h</td><td class="est">Estimated</td></tr>
+    <tr><td>Malekhu</td><td class="num">124</td><td class="num flow">11:26</td><td class="num">2 h 49 min</td><td>Gauge above danger level</td></tr>
+    <tr><td>Muglin</td><td class="num">166</td><td class="num flow">13:00</td><td class="num">4 h 23 min</td><td>Reported as passed (upper limit)</td></tr>
+    <tr><td>Gaidakot</td><td class="num">205</td><td class="num flow">15:30</td><td class="num">6 h 53 min</td><td>Reached the plains (OPRI)</td></tr>
+  </table></div>
+
+  <h3 class="flow">Two-thirds of the fall came in the first 35 km</h3>
+  <div class="figure-line flow"><b>2,352 m</b><span>of the 3,596 m drop along the river line happens before Syabrubesi, in the first 35 of 205 km</span></div>
+  <p>The steepest stretch was also the fastest, falling 95 m per kilometre at an average of 180 km/h. Slope is not the whole story, though: the two stretches either side of Syabrubesi have almost the same slope (25 and 26 m per kilometre), yet the front averaged 168 km/h above the town and 61 km/h below it. Once the valley opened out below Betrawati, the front slowed to under 30 km/h, and on the last stretch to the plains to 16 km/h.</p>
+  <figure class="wide chart">
+    <a href="images/cs_profile.png" title="Enlarge the chart"><img src="images/cs_profile.png" width="1560" height="620" alt="The river bed elevation from 3,776 m at the foot of the collapse down to 180 m at Gaidakot, shaded dark grey for the debris flow to 21 km, brown for the debris flood to 75 km and pale tan for the muddy flash flood beyond, with towns and their arrival times marked"></a>
+    <figcaption>The river bed from the foot of the collapse to Gaidakot, shaded by flow stage, with reported arrival times (the estimated one with ~). <span class="web-link">Click a chart to enlarge it; click again or press Esc to close.</span></figcaption>
+  </figure>
+  <figure class="wide chart short">
+    <a href="images/cs_speed.png" title="Enlarge the chart"><img src="images/cs_speed.png" width="1560" height="430" alt="Bars of the average speed of the front between reported times: 180 km/h from the collapse to Rasuwagadhi, 168 to Syabrubesi, 61 to Betrawati, 28 to Malekhu, 26 to Muglin and 16 to Gaidakot"></a>
+    <figcaption>The average speed of the front between reported times, stretch by stretch.</figcaption>
+  </figure>
+
+  <h3 class="flow">How the flow changed: from wet concrete to a muddy flood</h3>
+  <div class="figure-line flow"><b>3 stages</b><span>debris flow to about 21 km, debris flood to about 75 km, muddy flash flood beyond</span></div>
+  <p>At first the mass behaved like wet concrete, a debris flow carrying large boulders. As it ran out of slope and took in river water, the boulders dropped out and it became a debris flood; below Trishuli it was a fast muddy flood, still powerful enough to raise the river at the Galchhi gauge by about 8.5 to 9 m, within half an hour by ICIMOD's account. The animation shows the change in colour, width and particles, and the elevation strip shows the stage boundaries, which are approximate.</p>
+  <figure class="wide strip">
+    <img src="images/cs_filmstrip.jpg" width="1856" height="804" alt="Six frames from the 2D map: shock rings round the collapse at 08:37; a thin flow reaching the border at 08:44; the flow at Betrawati at 09:20; a wide pale flow at Galchhi at 10:40; the whole route to Gaidakot at 15:31; and the blue barrier lake behind a debris dam on 28 August">
+    <figcaption>Six moments from the 2D map, from the collapse at 08:37 to the barrier lake two days later.</figcaption>
+  </figure>
+
+  <h3>What lay in the path</h3>
+  <div class="figure-line"><b>1,743</b><span>mapped buildings within 100 m of the river line, with 61 road bridges, 40 footbridges and 7 hydropower schemes nearby</span></div>
+  <p>Very little was mapped on the steep upper stretches; most of what lay in the path was below Syabrubesi, where the valley has room for villages, roads and hydropower. Five of the seven hydropower schemes lie in the 31 km between Syabrubesi and Betrawati. These counts measure exposure, not damage: they say what was close to the river, not what was destroyed.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Stretch</th><th style="text-align:right">Buildings</th><th style="text-align:right">Road bridges</th><th style="text-align:right">Footbridges</th><th style="text-align:right">Hydropower</th><th style="text-align:right">Main road km</th></tr>
+    <tr><td>Collapse to Rasuwagadhi</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0.2</td></tr>
+    <tr><td>Rasuwagadhi to Syabrubesi</td><td class="num">8</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">1.3</td></tr>
+    <tr><td>Syabrubesi to Betrawati</td><td class="num">421</td><td class="num">11</td><td class="num">2</td><td class="num flow">5</td><td class="num">2.8</td></tr>
+    <tr><td>Betrawati to Malekhu</td><td class="num">520</td><td class="num">11</td><td class="num">12</td><td class="num">1</td><td class="num">36.2</td></tr>
+    <tr><td>Malekhu to Muglin</td><td class="num">523</td><td class="num">11</td><td class="num">19</td><td class="num">0</td><td class="num">29.5</td></tr>
+    <tr><td>Muglin to Gaidakot</td><td class="num">269</td><td class="num">28</td><td class="num">7</td><td class="num">0</td><td class="num">25.9</td></tr>
+  </table></div>
+  <figure class="wide small tiny">
+    <img src="images/cs_betrawati.jpg" width="812" height="400" alt="Two Sentinel-2 satellite pictures of Betrawati, 4 km across. On 12 August a narrow pale river winds through green hills past the town. On 27 August the river bed is several times wider, a broad grey band of fresh debris through the town, with clouds in the lower right">
+    <figcaption>Betrawati, 4 km across, on 12 August (left) and 27 August (right), the day after. Contains modified Copernicus Sentinel data 2026.</figcaption>
+  </figure>
+
+  <h3 class="water">The days after: a lake that drained quietly</h3>
+  <div class="figure-line water"><b>2 million m³</b><span>of water held behind a debris dam about 60 m high, just north of the border, on 27 August</span></div>
+  <p>Debris blocked the river where the Chhochen Khola meets the Purepu Tsangpo, and a lake filled behind it. China warned Nepal on 27 August; the lake overflowed on 28 August, raising the Bhote Koshi again and pausing rescue work, and by 30 August it was largely empty, having drained gradually without a second disaster. The animation ends with this as a short epilogue.</p>
+</section>
+
+<section>
+  <h2>Problems in the data, and how they were handled</h2>
+  <ul class="plain">
+    <li><b>Times that disagree.</b> Some news reports gave arrival times of about 9:00 or 9:15 that the gauge records contradict: the Syabrubesi gauge, 35 km down, went silent at 08:50. Instrument times were preferred, and each anchor carries its source and strength.</li>
+    <li><b>Two places with nearly the same name.</b> Devighat in Nuwakot (81 km) and Devghat in Chitwan (198 km) are 117 km apart along the river; reports that mix them up were checked against the map.</li>
+    <li><b>A speed curve that overshot.</b> A smooth curve through the anchor times gave peaks of 235 km/h, faster than any reported stretch. It was replaced by the average speed of each stretch, blended over 3 km at the joins and rescaled so every anchor time is exact.</li>
+    <li><b>Map servers that refused the queries.</b> The public Overpass servers turned down or timed out the large feature queries, so the buildings, bridges and hydropower came from the full Geofabrik extract for Nepal (415 MB), read with pyosmium.</li>
+    <li><b>Clouds in August.</b> The monsoon left few clear Sentinel-2 scenes. The scene classification layer was used to pick, for each stop, the clearest dates before and after the event.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <p>This is an illustrative reconstruction. The times at named places are reported; the motion between them, the widths of the flow and its stages are designed to match those times and the published descriptions, not modelled from physics. The arrival times at Muglin and Gaidakot rest on single, less precise reports. Counts of buildings and bridges come from OpenStreetMap, which is uneven in rural Nepal and almost empty on the Tibetan side of the border, and they measure what was close to the river, not what was damaged. The lake shape is traced along the river and sized to the published area. Casualty figures changed for weeks after the event and are left out.</p>
+</section>
+
+<section>
+  <h2>Where this could be useful</h2>
+  <ul class="plain">
+    <li><b>Disaster communication and teaching:</b> a large, fast event made easy to follow, with the reported facts and the designed parts kept apart.</li>
+    <li><b>Early warning:</b> how warning time grows with distance in a steep Himalayan valley, and where a minute of warning matters most.</li>
+    <li><b>Planning along rivers:</b> what sits close to a river that drains a glaciated peak, from hydropower schemes to bridges and roads.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>About</h2>
+  <p>Lik Ren Tai applies data science in two fields: environmental science and railway systems. This project was built with Python (networkx, pyosmium, rasterio, pystac-client, Playwright, matplotlib), MapLibre GL JS, deck.gl and CesiumJS.</p>
+  <p class="terminus">Rivers, buildings, bridges, roads and hydropower: © OpenStreetMap contributors (ODbL), via Overpass and Geofabrik. Elevation: Mapzen Terrarium tiles. Satellite pictures: contains modified Copernicus Sentinel data 2026, via Earth Search. Imagery: Esri World Imagery; Cesium World Terrain and Bing Maps via Cesium ion. Times and descriptions: Department of Hydrology and Meteorology, Nepal; ADRC; Ocean Policy Research Institute (Sasakawa Peace Foundation); ICIMOD; USGS; PreventionWeb; Down To Earth; The Kathmandu Post. This is an independent project, not affiliated with or endorsed by any of the sources.</p>
+</section>
+
+</div>
+</main>
+<div id="zoom" role="dialog" aria-label="Enlarged chart"><button class="close" type="button">Close ✕</button><img alt=""></div>
+<script>
+(function () {
+  const box = document.getElementById("zoom");
+  const big = box.querySelector("img");
+  function close() { box.classList.remove("on"); big.removeAttribute("src"); }
+  document.querySelectorAll(".wide.chart a").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      big.src = a.getAttribute("href");
+      big.alt = a.querySelector("img").alt;
+      box.classList.add("on");
+    });
+  });
+  box.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+})();
+</script>
+</body>
+</html>

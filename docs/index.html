@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Langtang debris flow, 26 August 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.1.15/dist.min.js"></script>
+<script src="data/river.js"></script>
+<script src="data/profile.js"></script>
+<script src="data/path.js"></script>
+<style>
+html, body { margin: 0; height: 100%; background: #1b1712; font-family: "Bricolage Grotesque", "Segoe UI", Helvetica, Arial, sans-serif; }
+#map { position: absolute; inset: 0; }
+.panel { position: absolute; z-index: 10; background: rgba(28, 22, 16, 0.86); color: #f3ead9; border-radius: 8px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+#info { top: 12px; left: 12px; width: 270px; max-height: calc(100vh - 240px); overflow-y: auto; }
+#info h1 { font-size: 16px; margin: 0 0 2px 0; font-weight: 700; }
+#info .sub { font-size: 12px; color: #c9b89c; margin-bottom: 10px; }
+#info .proto { display: inline-block; font-size: 11px; color: #e8c9a6; border: 1px solid rgba(232, 201, 166, 0.45); border-radius: 4px; padding: 2px 6px; margin-bottom: 8px; }
+#info .proto a { color: #f3d9b8; }
+#info .views { font-size: 12px; margin: -6px 0 10px; }
+#info .views a { color: #f3d9b8; }
+#clock { font-size: 30px; font-weight: 700; letter-spacing: 0.5px; }
+#elapsed { font-size: 13px; color: #c9b89c; margin-bottom: 8px; }
+.row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+.row b { font-weight: 600; }
+#towns { margin-top: 8px; border-top: 1px solid #4a3c2c; padding-top: 6px; font-size: 13px; }
+#towns .t { display: flex; justify-content: space-between; padding: 1px 0; color: #7d6f5c; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+#rateinfo { font-size: 11px; color: #c9b89c; margin-top: 6px; }
+#reached { margin-top: 8px; border-top: 1px solid #4a3c2c; padding-top: 6px; font-size: 13px; }
+#reached .h { font-size: 11px; color: #c9b89c; margin-bottom: 2px; }
+#reached .k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+#towns .t.hit { color: #f3ead9; }
+#towns .t.hit span:last-child { color: #f0a35e; font-weight: 700; }
+#towns .t.hit.estimated span:last-child { color: #bfa98a; font-weight: 400; font-style: italic; }
+#towns .legend { font-size: 11px; color: #c9b89c; margin-bottom: 3px; }
+#towns .legend b { color: #f0a35e; }
+#towns .legend .est { font-style: italic; }
+#controls { bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; font-size: 13px; }
+#controls button { background: #8a4b1c; color: #fff; border: 0; border-radius: 5px; padding: 6px 12px; font: inherit; cursor: pointer; }
+#controls button:hover { background: #a65b23; }
+#controls select { font: inherit; }
+#controls label { display: flex; gap: 4px; align-items: center; }
+#scrub { width: 260px; }
+#caption { position: absolute; z-index: 11; top: 16px; left: 300px; right: 16px; display: flex; justify-content: center; pointer-events: none; }
+#caption > div { max-width: 600px; }
+#captext { background: rgba(20, 15, 10, 0.82); color: #f6efe2; border-radius: 8px; padding: 10px 16px; font-family: "Newsreader", Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.35; text-align: center; opacity: 0; transition: opacity 0.6s; }
+#captext.on { opacity: 1; }
+#captext b { font-family: "Bricolage Grotesque", "Segoe UI", Helvetica, Arial, sans-serif; color: #f0a35e; font-weight: 700; margin-right: 6px; }
+#leader { position: absolute; inset: 0; z-index: 11; pointer-events: none; display: none; }
+#leadline2 { stroke: rgba(40, 25, 12, 0.75); stroke-width: 5; }
+#leaddot2 { fill: none; stroke: rgba(40, 25, 12, 0.75); stroke-width: 5.5; }
+#leadline { stroke: #ffe2aa; stroke-width: 2; stroke-dasharray: 5 4; }
+#leaddot { fill: none; stroke: #ffe2aa; stroke-width: 2.5; }
+#callout { top: 92px; right: 16px; width: calc(2 * var(--pic) + 8px); display: none; z-index: 12; --pic: min(315px, calc((100vw - 380px) / 2), calc(100vh - 445px)); }
+#callout .ch { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+#callout .ch .btns { display: flex; gap: 6px; }
+#callout .ch button { background: #8a4b1c; color: #fff; border: 0; border-radius: 5px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+#callout .pics { display: flex; gap: 8px; }
+#callout figure { margin: 0; flex: 1; }
+#callout img { width: var(--pic); height: var(--pic); display: block; border-radius: 4px; background: #222; }
+#callout figcaption { font-size: 12px; color: #d8c8ad; margin-top: 3px; }
+#callout figcaption b { color: #f0a35e; }
+#cotext { font-family: "Newsreader", Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.35; margin-top: 8px; }
+#callout .credit { font-size: 10.5px; color: #a8987f; margin-top: 6px; }
+#callout .bar { height: 2px; background: #3d3226; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+#cobar { height: 100%; width: 0; background: #9c8a6e; }
+#cobar.held { background: #5a4c3a; }
+#profile { left: 12px; right: 12px; bottom: 74px; height: 118px; padding: 6px 10px; }
+#profile canvas { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="info" class="panel">
+  <div class="proto" id="proto">An illustrative reconstruction · <a href="case-study.html">sources and method in the case study</a></div>
+  <h1>Langtang debris flow, 26 August 2026</h1>
+  <div class="sub">Lhende Khola, Bhote Koshi and Trishuli rivers</div>
+  <div class="views">2D map · <a href="cesium.html">Open the 3D view</a></div>
+  <div id="clock">08:37:00</div>
+  <div id="elapsed">Nepal time, +00:00 since collapse</div>
+  <div class="row"><span>Front has travelled</span><b id="dist">0.0 km</b></div>
+  <div class="row"><span>Front speed</span><b id="speed">0 km/h</b></div>
+  <div class="row"><span>Flow type</span><b><span class="sw" id="stagesw"></span><span id="stage">Debris flow</span></b></div>
+  <div id="reached"></div>
+  <div id="towns"></div>
+  <div id="rateinfo"></div>
+</div>
+
+<div id="caption"><div id="captext"></div></div>
+
+<svg id="leader" width="100%" height="100%"><line id="leadline2" x1="0" y1="0" x2="0" y2="0"></line><circle id="leaddot2" r="6" cx="0" cy="0"></circle><line id="leadline" x1="0" y1="0" x2="0" y2="0"></line><circle id="leaddot" r="6" cx="0" cy="0"></circle></svg>
+<div id="callout" class="panel">
+  <div class="ch"><span id="cotitle"></span><span class="btns"><button id="copause">Pause</button><button id="cocontinue">Continue</button></span></div>
+  <div class="pics">
+    <figure><img id="cobefore" alt="Before"><figcaption id="cobeforelab"></figcaption></figure>
+    <figure><img id="coafter" alt="After"><figcaption id="coafterlab"></figcaption></figure>
+  </div>
+  <div id="cotext"></div>
+  <div class="credit">Sentinel-2 true colour, 4 km across. Contains modified Copernicus Sentinel data 2026.</div>
+  <div class="bar"><div id="cobar"></div></div>
+</div>
+
+<div id="profile" class="panel"><canvas id="profcv"></canvas></div>
+
+<div id="controls" class="panel">
+  <button id="play">Pause</button>
+  <button id="restart">Restart</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <label>Speed
+    <select id="rate">
+      <option value="20">20x</option>
+      <option value="60" selected>60x</option>
+      <option value="150">150x</option>
+      <option value="400">400x</option>
+    </select>
+  </label>
+  <label>Camera
+    <select id="camera">
+      <option value="follow" selected>Follow front</option>
+      <option value="free">Free</option>
+    </select>
+  </label>
+  <label><input id="captions" type="checkbox" checked> Captions</label>
+  <label><input id="stops" type="checkbox" checked> Stop at sites</label>
+  <label>Base
+    <select id="base">
+      <option value="imagery" selected>Satellite</option>
+      <option value="relief">Relief</option>
+    </select>
+  </label>
+</div>
+
+<script>
+// ===================== SETTINGS =====================
+// Path: data/river.js (written by notebook 00river) sets window.RIVER to the real river line.
+// If that file is missing, this rough hand-traced line is used instead. [lon, lat], source first.
+const PATH = [];
+PATH.push([85.527, 28.287]); // collapse site (approximate)
+PATH.push([85.505, 28.292]);
+PATH.push([85.480, 28.290]);
+PATH.push([85.455, 28.288]);
+PATH.push([85.430, 28.285]);
+PATH.push([85.405, 28.282]);
+PATH.push([85.385, 28.278]); // Lhende meets Bhote Koshi near Rasuwagadhi
+PATH.push([85.374, 28.262]);
+PATH.push([85.365, 28.240]);
+PATH.push([85.355, 28.215]);
+PATH.push([85.348, 28.190]);
+PATH.push([85.342, 28.162]); // Syabrubesi
+PATH.push([85.325, 28.140]);
+PATH.push([85.300, 28.120]);
+PATH.push([85.270, 28.095]);
+PATH.push([85.245, 28.070]);
+PATH.push([85.225, 28.045]);
+PATH.push([85.205, 28.020]);
+PATH.push([85.190, 27.995]);
+PATH.push([85.183, 27.970]); // Betrawati
+PATH.push([85.170, 27.950]);
+PATH.push([85.150, 27.920]); // Trishuli (Bidur)
+PATH.push([85.120, 27.885]); // Devighat
+PATH.push([85.090, 27.860]);
+PATH.push([85.040, 27.830]);
+PATH.push([84.990, 27.800]); // end of animated stretch
+
+// Towns: name, lon, lat, ripple strength 1 to 3, label nudge up (-) or down (+) in pixels
+const TOWNS = [];
+TOWNS.push(["Rasuwagadhi", 85.379, 28.276, 1, -9]);
+TOWNS.push(["Timure", 85.375, 28.262, 2, 9]);
+TOWNS.push(["Syabrubesi", 85.343, 28.162, 3, 0]);
+TOWNS.push(["Betrawati", 85.183, 27.970, 2, 0]);
+TOWNS.push(["Trishuli", 85.150, 27.920, 3, 0]);
+TOWNS.push(["Devighat", 85.120, 27.885, 2, 0]);
+TOWNS.push(["Galchhi", 84.990, 27.800, 1, 0]);
+TOWNS.push(["Malekhu", 84.830, 27.818, 1, 0]);
+TOWNS.push(["Muglin", 84.560, 27.855, 2, 0]);
+TOWNS.push(["Devghat", 84.430, 27.745, 1, 0]);
+TOWNS.push(["Gaidakot", 84.400, 27.700, 2, 0]);
+
+// Timing anchors: place ("Collapse" or a town name above), arrival time (Nepal time), source.
+// A smooth curve is drawn through them; times between anchors are estimated. Sources are listed in PF6/data/anchors.csv.
+const ANCHORS = [];
+ANCHORS.push(["Collapse", "08:37", "seismic signal"]);
+ANCHORS.push(["Rasuwagadhi", "08:44", "border port destroyed about 7 min after the signal"]);
+ANCHORS.push(["Syabrubesi", "08:49", "gauge normal at 08:40, silent from 08:50"]);
+ANCHORS.push(["Betrawati", "09:20", "gauge silent from 09:20"]);
+ANCHORS.push(["Malekhu", "11:26", "gauge above danger level"]);
+ANCHORS.push(["Muglin", "13:00", "flood confirmed past Muglin by 13:00"]);
+ANCHORS.push(["Gaidakot", "15:30", "flood reached the Narayani at Gaidakot"]);
+const WARP = 0.7; // <- slow motion: 0 = constant playback speed; higher = fast early stretch shown slower, slow tail faster
+const WARP_REF_KMH = 30; // <- front speed that plays at exactly the chosen playback speed
+const WIDTH_START_M = 90; // <- VISUAL: ribbon width at the source, metres (exaggerated for visibility)
+const WIDTH_END_M = 1600; // <- VISUAL: ribbon width at the downstream end, metres
+const WIDTH_SHAPE = 0.6; // <- VISUAL: below 1 widens early, above 1 widens late
+const COLOR_MODE = "stage"; // <- VISUAL: "stage" (colour changes with the type of flow), "brown" (fresh front lighter) or "speed" (red fast, brown slow)
+// Flow stages along the path: start km, name, colour (RGBA). Boundaries are approximate; colours blend over STAGE_BLEND_KM.
+// Sources: Down To Earth (debris flow to the border), PreventionWeb (debris flood still moving boulders at Betrawati and Trishuli Bazaar, then a water-dominated flash flood).
+const STAGES = [];
+STAGES.push([0, "Debris flow", [88, 78, 70, 245]]);
+STAGES.push([21, "Debris flood", [122, 80, 42, 238]]);
+STAGES.push([75, "Muddy flash flood", [178, 136, 82, 200]]);
+const STAGE_BLEND_KM = 8; // <- VISUAL: how gradually one stage turns into the next
+const BOULDER_SHARE = 0.25; // <- VISUAL: share of particles that are boulders
+const BOULDER_END_KM = 75; // <- boulders drop out by about here (Trishuli Bazaar)
+const N_PARTICLES = 700; // <- VISUAL: moving debris particles
+const PARTICLE_TRAIL_S = 45; // <- VISUAL: particle trail length, event seconds
+const RIPPLE_WALL_S = 2.6; // <- VISUAL: how long one ripple lasts on screen, seconds
+const RIPPLE_RINGS = 3; // <- VISUAL: rings per town
+const RIPPLE_MAX_PX = 70; // <- VISUAL: ring size for strength 1, pixels
+const FRONT_SPRAY = 70; // <- VISUAL: churning fragments around the front
+const FRONT_PULSE = 0.06; // <- VISUAL: how much the dust cloud breathes (0 = still)
+const DEFAULT_RATE = 60; // <- playback: event seconds per screen second (before slow-motion warp)
+const SHOW_PATHFEATURES = true; // <- buildings, bridges, hydropower and dams near the river (needs data/path.js from notebook 02path)
+const BUILDING_PX = 1.6; // <- VISUAL: building dot size, pixels
+const FLASH_S = 900; // <- VISUAL: how long a reached feature glows, event seconds
+const FOLLOW_PADDING = { top: 70, bottom: 210, left: 290, right: 20 }; // <- VISUAL: Follow front keeps the front in the middle of the open map area (pixels hidden by panels)
+const SHOW_SHOCK = true; // <- opening shock rings for the seismic signal at 08:37
+const COLLAPSE_SITE = [85.527, 28.287]; // <- collapse site (lon, lat), approximate, same as the notebooks
+const SHOCK_RINGS = 3; // <- VISUAL: number of rings
+const SHOCK_MAX_KM = 90; // <- VISUAL: how far the rings spread before fading, km
+const SHOCK_WALL_S = 3.5; // <- VISUAL: how long one ring lasts on screen, seconds (screen time, not event time)
+const SHOCK_GAP_S = 0.55; // <- VISUAL: delay between rings, seconds
+const SHOCK_WIDTH_PX = 4; // <- VISUAL: thickness of the bright ring core, pixels (a dark outline twice as wide sits underneath)
+const SHOCK_CORE = [255, 226, 170]; // <- VISUAL: ring colour (bright amber)
+const SHOCK_EDGE = [45, 28, 15]; // <- VISUAL: dark outline so rings show on both Satellite and Relief
+const SHOW_STAIN = true; // <- mud stain left along the banks behind the front
+const STAIN_FACTOR = 1.8; // <- VISUAL: stain width as a multiple of the flow width
+const STAIN_DELAY_S = 180; // <- VISUAL: stain starts to show this long after the front passes, event seconds
+const STAIN_FADE_S = 900; // <- VISUAL: time for the stain to reach full strength, event seconds
+const STAIN_UPPER = [150, 140, 128, 150]; // <- VISUAL: stony grey deposits in the upper valleys (RGBA)
+const STAIN_LOWER = [214, 190, 146, 135]; // <- VISUAL: pale silt further down (RGBA)
+const SHOW_EPILOGUE = true; // <- "The days after": the barrier lake forms, overflows and drains (27 to 30 August), played after the flow reaches Gaidakot
+const EPI_WALL_S = 15;
+const EPI_FADE = 0.22; // <- VISUAL: during the epilogue the flow, stain and particles fade to this opacity so the lake stands out // <- VISUAL: length of the epilogue on screen, seconds
+const LAKE_DAM = [85.4856, 28.3321]; // <- debris dam where the Chhochen Khola meets the Purepu Tsangpo (OpenStreetMap junction), just north of the border
+// Lake outline traced upstream of the dam along the Purepu / Chusumdo Tsangpo from OpenStreetMap (about 1.2 km long, 0.12 km2; published estimate about 0.1 km2)
+const LAKE_POLY = [[85.48582, 28.3324], [85.48649, 28.33215], [85.48687, 28.33172], [85.4872, 28.3316], [85.48774, 28.33155], [85.48807, 28.33145], [85.48844, 28.33174], [85.48921, 28.33187], [85.48998, 28.33188], [85.49044, 28.33172], [85.49069, 28.33185], [85.49125, 28.33208], [85.49191, 28.33224], [85.49261, 28.33234], [85.4933, 28.33229], [85.49385, 28.33221], [85.49429, 28.33224], [85.49485, 28.3325], [85.49557, 28.33248], [85.49616, 28.33234], [85.49674, 28.3323], [85.49677, 28.33209], [85.49616, 28.33192], [85.49554, 28.33192], [85.4951, 28.33184], [85.49464, 28.3315], [85.49392, 28.33131], [85.49325, 28.3313], [85.49272, 28.33128], [85.49224, 28.33116], [85.49174, 28.331], [85.49125, 28.33076], [85.49046, 28.33051], [85.48978, 28.33069], [85.48933, 28.33068], [85.48891, 28.33065], [85.48828, 28.33035], [85.48748, 28.33052], [85.48682, 28.33067], [85.48615, 28.33107], [85.48588, 28.33155], [85.48547, 28.33178]];
+// Epilogue captions: from, to (seconds into the epilogue), bold lead, text. Sources: Kathmandu Post 27 and 28 Aug, preprint on EarthArXiv (dam size), The Conversation via University of Dayton, Swotah Travel timeline.
+const EPI_CAPTIONS = [];
+EPI_CAPTIONS.push([0.3, 2.3, "The days after", "Debris has dammed the river where the Chhochen Khola meets the Purepu Tsangpo, just north of the border."]);
+EPI_CAPTIONS.push([2.4, 6.4, "27 Aug", "A lake fills behind the debris dam, about 60 m high. China warns Nepal: about 2 million cubic metres, with more water flowing in."]);
+EPI_CAPTIONS.push([6.5, 9.9, "28 Aug", "The lake overflows. The Bhote Koshi rises again and rescue work is paused."]);
+EPI_CAPTIONS.push([10.0, 12.9, "30 Aug", "The lake is largely empty. It drained gradually, without a second catastrophe."]);
+EPI_CAPTIONS.push([13.0, 999, "", "An illustrative reconstruction. Times at the named places are reported; the motion in between is estimated."]);
+// Satellite callouts: the flow pauses at each stop and shows Sentinel-2 crops from notebook 03sentinel (docs/images/callouts).
+// name, lon, lat, before file, before label, after file, after label, text
+const CALLOUT_S = 5; // <- VISUAL: pause length at each stop, screen seconds
+const CALLOUT_AFTER_RIPPLE = 2.8; // <- VISUAL: wait this long (screen seconds) after the front arrives, so the town ripple finishes first
+const CALLOUT_SHIFT_EXTRA = 34; // <- VISUAL: in Follow front, the site slides left by the panel width plus this many pixels while the panel is open
+const CALLOUTS = [];
+CALLOUTS.push(["Timure and the border", 85.377, 28.268, "timure_and_border_2026-08-12.png", "12 Aug", "timure_and_border_2026-08-27.png", "27 Aug, the day after", "A narrow river becomes a raw grey scar of debris filling the valley floor."]);
+CALLOUTS.push(["Syabrubesi and Chilime", 85.343, 28.160, "syabrubesi_and_chilime_2026-08-12.png", "12 Aug", "syabrubesi_and_chilime_2026-10-01.png", "1 Oct, five weeks later", "Where the Bhote Koshi meets the Langtang Khola, the confluence is scoured and widened. Five weeks on, the scar is still plain."]);
+CALLOUTS.push(["Betrawati", 85.183, 27.970, "betrawati_2026-08-12.png", "12 Aug", "betrawati_2026-08-27.png", "27 Aug, the day after", "A much wider, sediment-filled channel, with flood deposits spread where the rivers meet."]);
+CALLOUTS.push(["Trishuli dam", 85.150, 27.922, "trishuli_dam_2026-08-12.png", "12 Aug", "trishuli_dam_2026-08-27.png", "27 Aug, the day after", "Through Trishuli Bazaar the winding river becomes a broad band of grey deposits running straight through town."]);
+CALLOUTS.push(["Galchhi", 84.990, 27.800, "galchhi_2026-08-12.png", "12 Aug", "galchhi_2026-09-13.png", "13 Sep, 18 days later", "The river rose about 8.5 m here, yet 18 days later little change is visible from space: the scars are concentrated upstream."]);
+const CALLOUT_DIR = "images/callouts/"; // <-
+const SHOW_PROFILE = true; // <- VISUAL: elevation strip along the bottom (needs data/profile.js from notebook 01profile)
+// Captions: from, to (Nepal clock), bold lead, text. Facts from data/anchors.csv, profile_summary.csv and path_summary.csv.
+const CAPTIONS = [];
+CAPTIONS.push(["08:37:00", "08:38:40", "08:37", "A slab of rock and ice about 2 km wide breaks away from Langtang Lirung at around 5,200 m. Seismometers around the world record it."]);
+CAPTIONS.push(["08:38:50", "08:42:40", "", "The mass falls about 2,000 m in the first 21 km. Ice in the rock melts and breaks up, and the mass becomes a debris flow: like wet concrete, carrying boulders."]);
+CAPTIONS.push(["08:43:30", "08:46:40", "08:44", "The border at Rasuwagadhi and Gyirong Port, 7 minutes after the collapse. The flow has averaged about 180 km/h."]);
+CAPTIONS.push(["08:48:00", "08:52:30", "08:49", "Syabrubesi. The river gauge read normal at 08:40; from 08:50 it stops transmitting."]);
+CAPTIONS.push(["08:53:00", "09:03:00", "", "Five hydropower schemes lie in the next 40 km of valley."]);
+CAPTIONS.push(["09:04:00", "09:16:00", "", "Taking on river water and melted ice, the debris flow has become a debris flood: wetter, but still moving boulders and pulling down buildings."]);
+CAPTIONS.push(["09:19:00", "09:30:00", "09:20", "Betrawati. Another gauge falls silent. As the slope eases, the front has averaged about 60 km/h since Syabrubesi."]);
+CAPTIONS.push(["09:38:00", "10:05:00", "", "Below Trishuli Bazaar most of the boulders have dropped out. What continues is a muddy flash flood: mostly water, but still huge."]);
+CAPTIONS.push(["10:12:00", "10:45:00", "", "The river now falls less than 5 m per kilometre. The front slows to 25 to 30 km/h, but at Galchhi the Trishuli still rises 8.5 m."]);
+CAPTIONS.push(["11:24:00", "11:45:00", "11:26", "Malekhu. The Trishuli rises above the danger mark."]);
+CAPTIONS.push(["12:55:00", "13:20:00", "13:00", "Authorities confirm the flood has passed Muglin."]);
+CAPTIONS.push(["15:00:00", "15:20:00", "", "Devghat, where the Trishuli meets the Kali Gandaki: river flow more than doubles, to about 5,850 cubic metres per second."]);
+CAPTIONS.push(["15:26:00", "15:40:00", "15:30", "The Narayani at Gaidakot, at the edge of the plains: 7 hours and about 205 km from the collapse."]);
+CAPTIONS.push(["15:41:00", "23:59:00", "", "An illustrative reconstruction. Times at the named places are reported; the motion in between is estimated."]);
+const START_VIEW = { center: [85.36, 28.17], zoom: 10, pitch: 40, bearing: -10 }; // <- VISUAL: opening camera
+// ====================================================
+
+// ---------- geometry helpers ----------
+const R = 6371000;
+const LAT0 = 28.05 * Math.PI / 180;
+const MX = R * Math.cos(LAT0) * Math.PI / 180;
+const MY = R * Math.PI / 180;
+function toXY(p) { return [p[0] * MX, p[1] * MY]; }
+function toLL(q) { return [q[0] / MX, q[1] / MY]; }
+
+function catmull(pts, perSeg) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(i - 1, 0)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(i + 2, pts.length - 1)];
+    for (let k = 0; k < perSeg; k++) {
+      const t = k / perSeg;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([x, y]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+function resample(pts, stepM) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const total = cum[cum.length - 1];
+  const out = [];
+  let j = 0;
+  for (let s = 0; s <= total; s += stepM) {
+    while (j < cum.length - 2 && cum[j + 1] < s) j++;
+    const f = (s - cum[j]) / Math.max(cum[j + 1] - cum[j], 1e-9);
+    out.push([pts[j][0] + f * (pts[j + 1][0] - pts[j][0]), pts[j][1] + f * (pts[j + 1][1] - pts[j][1])]);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+// ---------- build the flow line ----------
+const REAL = Array.isArray(window.RIVER) && window.RIVER.length > 1;
+const xy = REAL ? resample(window.RIVER.map(toXY), 100) : resample(catmull(PATH.map(toXY), 12), 100);
+const N = xy.length;
+const S = [0];
+for (let i = 1; i < N; i++) S.push(S[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+const TOTAL_M = S[N - 1];
+function widthAt(s) { return WIDTH_START_M + (WIDTH_END_M - WIDTH_START_M) * Math.pow(s / TOTAL_M, WIDTH_SHAPE); }
+function hhmm(str) { const p = str.split(":"); return Number(p[0]) * 3600 + Number(p[1]) * 60; }
+function nearestIndex(lon, lat) {
+  const q = toXY([lon, lat]);
+  let best = 0;
+  let bd = Infinity;
+  for (let i = 0; i < N; i++) {
+    const d = Math.hypot(xy[i][0] - q[0], xy[i][1] - q[1]);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+const START_CLOCK_S = hhmm(ANCHORS[0][1]);
+const ANCH = ANCHORS.map(function (a) {
+  let i = 0;
+  if (a[0] !== "Collapse") {
+    const tw = TOWNS.find(function (x) { return x[0] === a[0]; });
+    i = tw ? nearestIndex(tw[1], tw[2]) : N - 1;
+  }
+  return { name: a[0], s: S[i], t: hhmm(a[1]) - START_CLOCK_S, note: a[2] };
+}).sort(function (a, b) { return a.s - b.s; });
+if (ANCH[ANCH.length - 1].s < TOTAL_M) {
+  const k = ANCH.length;
+  const slope = (ANCH[k - 1].t - ANCH[k - 2].t) / (ANCH[k - 1].s - ANCH[k - 2].s);
+  ANCH.push({ name: "end", s: TOTAL_M, t: ANCH[k - 1].t + slope * (TOTAL_M - ANCH[k - 1].s), note: "extrapolated" });
+}
+
+// Timing: average speed on each stretch between anchors, blended softly at the joins,
+// then rescaled stretch by stretch so every anchor time is met exactly (no invented peaks).
+const BLEND_KM = 3; // <- VISUAL: how softly speed changes at an anchor, km
+const AX = ANCH.map(function (a) { return a.s; });
+const AY = ANCH.map(function (a) { return a.t; });
+function legOf(x) { let k = 0; while (k < AX.length - 2 && x > AX[k + 1]) k++; return k; }
+const PACE_RAW = S.map(function (x) { const k = legOf(x); return (AY[k + 1] - AY[k]) / (AX[k + 1] - AX[k]); });
+const HALF = Math.max(1, Math.round(BLEND_KM * 1000 / 100 / 2));
+const PACE = PACE_RAW.map(function (v, i) {
+  let sum = 0;
+  let n = 0;
+  for (let j = Math.max(0, i - HALF); j <= Math.min(N - 1, i + HALF); j++) { sum += PACE_RAW[j]; n++; }
+  return sum / n;
+});
+const T = [0];
+for (let i = 1; i < N; i++) T.push(T[i - 1] + (S[i] - S[i - 1]) * 0.5 * (PACE[i] + PACE[i - 1]));
+(function rescale() {
+  const idx = AX.map(function (x) { let best = 0; for (let i = 0; i < N; i++) { if (Math.abs(S[i] - x) < Math.abs(S[best] - x)) best = i; } return best; });
+  const out = T.slice();
+  for (let k = 0; k < idx.length - 1; k++) {
+    const i0 = idx[k];
+    const i1 = idx[k + 1];
+    const raw = T[i1] - T[i0];
+    const want = AY[k + 1] - AY[k];
+    for (let i = i0; i <= i1; i++) out[i] = AY[k] + (T[i] - T[i0]) * (raw > 0 ? want / raw : 0);
+  }
+  for (let i = 0; i < N; i++) T[i] = out[i];
+})();
+const TOTAL_T = T[N - 1];
+const SPEED = S.map(function (x, i) {
+  const a = Math.max(0, i - 3);
+  const b = Math.min(N - 1, i + 3);
+  return (S[b] - S[a]) / Math.max(T[b] - T[a], 1e-6);
+});
+const V_MAX = Math.max.apply(null, SPEED);
+const V_MIN = Math.min.apply(null, SPEED);
+function speedAtS(x) { return SPEED[Math.min(N - 1, Math.max(0, Math.round(x / TOTAL_M * (N - 1))))]; }
+const LL = xy.map(toLL);
+
+const NORMALS = xy.map(function (p, i) {
+  const a = xy[Math.max(i - 1, 0)];
+  const b = xy[Math.min(i + 1, N - 1)];
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const L = Math.hypot(dx, dy) || 1;
+  return [-dy / L, dx / L];
+});
+
+const SEGMENTS = [];
+for (let i = 0; i < N - 1; i++) {
+  SEGMENTS.push({ path: [LL[i], LL[i + 1]], t: T[i + 1], w: widthAt(S[i]), v: SPEED[i], sc: stageColor(S[i] / 1000), stc: stainColor(S[i] / 1000) });
+}
+
+function frontAt(t) {
+  if (t <= 0) return { i: 0, f: 0 };
+  if (t >= TOTAL_T) return { i: N - 2, f: 1 };
+  let lo = 0;
+  let hi = N - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (T[m] <= t) lo = m; else hi = m;
+  }
+  return { i: lo, f: (t - T[lo]) / (T[hi] - T[lo]) };
+}
+function lerp(a, b, f) { return a + (b - a) * f; }
+
+// ---------- particles: follow the same speed profile, released later, offset across the width ----------
+let seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+function stageColor(km) {
+  let col = STAGES[0][2];
+  for (let k = 1; k < STAGES.length; k++) {
+    const f = Math.min(1, Math.max(0, (km - (STAGES[k][0] - STAGE_BLEND_KM / 2)) / STAGE_BLEND_KM));
+    col = col.map(function (v, j) { return Math.round(v + (STAGES[k][2][j] - v) * f); });
+  }
+  return col;
+}
+function stageName(km) {
+  let name = STAGES[0][1];
+  STAGES.forEach(function (st) { if (km >= st[0]) name = st[1]; });
+  return name;
+}
+function stainColor(km) {
+  const f = Math.min(1, Math.max(0, (km - 40) / 50));
+  return STAIN_UPPER.map(function (v, j) { return Math.round(v + (STAIN_LOWER[j] - v) * f); });
+}
+const PARTICLES = [];
+for (let k = 0; k < N_PARTICLES; k++) {
+  const delay = Math.pow(rnd(), 1.4) * TOTAL_T * 0.95;
+  const off = (rnd() * 2 - 1) * 0.42;
+  const shade = rnd();
+  const boulder = rnd() < BOULDER_SHARE;
+  const path = [];
+  const ts = [];
+  for (let i = 0; i < N; i += 2) {
+    if (boulder && S[i] > BOULDER_END_KM * 1000) break;
+    const w = widthAt(S[i]) * off;
+    path.push(toLL([xy[i][0] + NORMALS[i][0] * w, xy[i][1] + NORMALS[i][1] * w]));
+    ts.push(T[i] + delay);
+  }
+  PARTICLES.push({ path: path, ts: ts, w: boulder ? 4.5 : 2, c: boulder ? (shade < 0.5 ? [118, 114, 108] : [146, 140, 130]) : (shade < 0.6 ? [212, 178, 128] : [160, 118, 74]) });
+}
+
+// ---------- towns: when does the front arrive ----------
+const TOWN_DATA = TOWNS.map(function (tw) {
+  const q = toXY([tw[1], tw[2]]);
+  let best = 0;
+  let bd = Infinity;
+  for (let i = 0; i < N; i++) {
+    const d = Math.hypot(xy[i][0] - q[0], xy[i][1] - q[1]);
+    if (d < bd) { bd = d; best = i; }
+  }
+  const anc = ANCHORS.find(function (a) { return a[0] === tw[0]; });
+  return { name: tw[0], pos: [tw[1], tw[2]], strength: tw[3], dy: tw[4], t: T[best], km: S[best] / 1000, reported: Boolean(anc) };
+});
+
+// ---------- features in the path (notebook 02path) ----------
+const PF = (SHOW_PATHFEATURES && window.PATHFEATURES) ? window.PATHFEATURES : null;
+function tAtKm(km, totalKm) {
+  const x = Math.min(1, Math.max(0, km / totalKm)) * (N - 1);
+  const i = Math.floor(x);
+  const j = Math.min(N - 1, i + 1);
+  return T[i] + (T[j] - T[i]) * (x - i);
+}
+function prepFeatures(list) {
+  if (!PF || !list) return [];
+  return list.map(function (r) { return { p: [r[0], r[1]], t: tAtKm(r[2], PF.total_km), name: r[3] || "" }; }).sort(function (a, b) { return a.t - b.t; });
+}
+const F_BUILD = prepFeatures(PF && PF.buildings);
+const F_BROAD = prepFeatures(PF && PF.bridges_road);
+const F_BFOOT = prepFeatures(PF && PF.bridges_foot);
+const F_HYDRO = prepFeatures(PF && PF.hydro);
+const F_DAM = prepFeatures(PF && PF.dams);
+function countReached(arr, t) {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t <= t) lo = m + 1; else hi = m; }
+  return lo;
+}
+const KEYS = [["Buildings within " + (PF ? PF.building_m : 100) + " m", F_BUILD, "#d9cdb8"], ["Road bridges", F_BROAD, "#7fb3e6"], ["Footbridges", F_BFOOT, "#b9d3ef"], ["Hydropower sites", F_HYDRO, "#3fc1c9"], ["Dams and weirs", F_DAM, "#f2a65a"]];
+const reachedDiv = document.getElementById("reached");
+if (!PF) reachedDiv.style.display = "none";
+reachedDiv.innerHTML = '<div class="h">Reached by the front so far (OpenStreetMap)</div>' + KEYS.filter(function (k) { return k[1].length > 0; }).map(function (k, j) { return '<div class="row"><span><span class="k" style="background:' + k[2] + '"></span>' + k[0] + '</span><b id="rc' + j + '">0 of ' + k[1].length.toLocaleString("en-US") + "</b></div>"; }).join("");
+const KEYS_SHOWN = KEYS.filter(function (k) { return k[1].length > 0; });
+
+// ---------- colours ----------
+function segColor(seg, now) {
+  if (COLOR_MODE === "stage") return seg.sc;
+  if (COLOR_MODE === "speed") {
+    const f = Math.min(1, Math.log(seg.v / V_MIN) / Math.log(V_MAX / V_MIN));
+    return [Math.round(lerp(120, 215, f)), Math.round(lerp(78, 60, f)), Math.round(lerp(40, 40, f)), 235];
+  }
+  const age = Math.min(1, (now - seg.t) / 900);
+  return [Math.round(lerp(196, 112, age)), Math.round(lerp(140, 74, age)), Math.round(lerp(82, 38, age)), 235];
+}
+
+// ---------- UI ----------
+function fmtClock(s) {
+  const x = Math.floor(s) % 86400;
+  const h = String(Math.floor(x / 3600)).padStart(2, "0");
+  const m = String(Math.floor((x % 3600) / 60)).padStart(2, "0");
+  const ss = String(x % 60).padStart(2, "0");
+  return h + ":" + m + ":" + ss;
+}
+function fmtElapsed(s) {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return (h > 0 ? h + "h " : "") + String(m).padStart(2, "0") + " min";
+}
+const townsDiv = document.getElementById("towns");
+function tag(d) { return (d.reported ? "" : "~") + fmtClock(START_CLOCK_S + d.t).slice(0, 5); }
+townsDiv.innerHTML = '<div class="legend">Arrival (Nepal time): <b>reported</b> &nbsp;<span class="est">~estimated</span></div>' + TOWN_DATA.map(function (d, k) { return '<div class="t' + (d.reported ? "" : " estimated") + '" id="tw' + k + '"><span>' + d.name + " (" + d.km.toFixed(0) + ' km)</span><span>' + tag(d) + "</span></div>"; }).join("");
+
+// ---------- map ----------
+const style = { version: 8, sources: {}, layers: [] };
+style.sources.imagery = { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 17, attribution: "Imagery: Esri, Maxar, Earthstar Geographics" };
+style.sources.dem = { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], tileSize: 256, encoding: "terrarium", maxzoom: 13, attribution: "Elevation: Mapzen terrain tiles" };
+style.layers.push({ id: "bg", type: "background", paint: { "background-color": "#e9e2d3" } });
+style.layers.push({ id: "imagery", type: "raster", source: "imagery", paint: { "raster-saturation": -0.25, "raster-brightness-max": 0.85 } });
+style.layers.push({ id: "hill", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#3b3024" } });
+
+const map = new maplibregl.Map({ container: "map", style: style, center: START_VIEW.center, zoom: START_VIEW.zoom, pitch: START_VIEW.pitch, bearing: START_VIEW.bearing, attributionControl: { compact: true } });
+const overlay = new deck.MapboxOverlay({ interleaved: false, layers: [] });
+map.addControl(overlay);
+
+document.getElementById("base").addEventListener("change", function (e) {
+  const sat = e.target.value === "imagery";
+  map.setLayoutProperty("imagery", "visibility", sat ? "visible" : "none");
+  map.setPaintProperty("hill", "hillshade-exaggeration", sat ? 0.35 : 0.8);
+});
+
+// ---------- epilogue: the barrier lake ----------
+let epi = -1;
+function sm(x) { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); }
+function lakeFill(e) {
+  if (e < 2.4) return 0.02;
+  if (e < 6.4) return 0.02 + 0.98 * sm((e - 2.4) / 4);
+  if (e < 10) return 1;
+  if (e < 13) return 1 - 0.88 * sm((e - 10) / 3);
+  return 0.12;
+}
+const EPI_CAPS = EPI_CAPTIONS.map(function (c) { return { a: c[0], b: c[1], lead: c[2], text: c[3] }; });
+function epiDate(e) { return e < 6.5 ? "27 Aug" : (e < 10 ? "28 Aug" : "30 Aug"); }
+const LAKE_CENTRE = (function () { let x = 0; let y = 0; LAKE_POLY.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / LAKE_POLY.length, y / LAKE_POLY.length]; })();
+
+// ---------- captions and camera ----------
+function clk(str) { const p = str.split(":"); return Number(p[0]) * 3600 + Number(p[1]) * 60 + Number(p[2] || 0) - START_CLOCK_S; }
+const CAPS = CAPTIONS.map(function (c) { return { a: clk(c[0]), b: clk(c[1]), lead: c[2], text: c[3] }; });
+const capEl = document.getElementById("captext");
+let capShown = "";
+function updateCaption(t) {
+  const on = document.getElementById("captions").checked;
+  const list = (SHOW_EPILOGUE && epi >= 0) ? EPI_CAPS : CAPS;
+  const tt = (SHOW_EPILOGUE && epi >= 0) ? epi : t;
+  let k = -1;
+  if (on) list.forEach(function (c, j) { if (tt >= c.a && tt < c.b) k = j; });
+  const key = (list === EPI_CAPS ? "e" : "m") + k;
+  if (key === capShown) return;
+  capShown = key;
+  if (k < 0) { capEl.classList.remove("on"); return; }
+  capEl.innerHTML = (list[k].lead ? "<b>" + list[k].lead + "</b>" : "") + list[k].text;
+  capEl.classList.add("on");
+}
+const cameraSel = document.getElementById("camera");
+function toFree(e) { if (e && e.originalEvent && cameraSel.value !== "free") cameraSel.value = "free"; }
+map.on("dragstart", toFree);
+map.on("rotatestart", toFree);
+map.on("pitchstart", toFree);
+
+// ---------- satellite callouts ----------
+const CO = CALLOUTS.map(function (c) {
+  const i = nearestIndex(c[1], c[2]);
+  return { name: c[0], pos: [c[1], c[2]], t: T[i], before: c[3], beforeLab: c[4], after: c[5], afterLab: c[6], text: c[7], done: false };
+});
+CO.forEach(function (c) { const img = new Image(); img.src = CALLOUT_DIR + c.before; const img2 = new Image(); img2.src = CALLOUT_DIR + c.after; });
+let coActive = -1;
+let coLeft = 0;
+let padRight = 0;
+const coEl = document.getElementById("callout");
+const leaderEl = document.getElementById("leader");
+function coTrigger(c) { return c.t + CALLOUT_AFTER_RIPPLE * effRate(c.t); }
+function openCallout(k) {
+  const c = CO[k];
+  coActive = k;
+  coLeft = CALLOUT_S;
+  c.done = true;
+  document.getElementById("cotitle").textContent = c.name;
+  document.getElementById("cobefore").src = CALLOUT_DIR + c.before;
+  document.getElementById("coafter").src = CALLOUT_DIR + c.after;
+  document.getElementById("cobeforelab").innerHTML = "<b>Before</b> " + c.beforeLab;
+  document.getElementById("coafterlab").innerHTML = "<b>After</b> " + c.afterLab;
+  document.getElementById("cotext").textContent = c.text;
+  coEl.style.display = "block";
+  document.getElementById("copause").textContent = playing ? "Pause" : "Resume";
+  document.getElementById("cobar").classList.toggle("held", !playing);
+  leaderEl.style.display = "block";
+}
+function closeCallout() {
+  coActive = -1;
+  coEl.style.display = "none";
+  leaderEl.style.display = "none";
+}
+function resetCallouts(t) { CO.forEach(function (c) { if (coTrigger(c) > t) c.done = false; }); closeCallout(); }
+function setPlaying(on) {
+  playing = on;
+  document.getElementById("play").textContent = on ? "Pause" : "Play";
+  const cp = document.getElementById("copause");
+  cp.textContent = on ? "Pause" : "Resume";
+  document.getElementById("cobar").classList.toggle("held", !on);
+}
+document.getElementById("copause").addEventListener("click", function () { setPlaying(!playing); });
+document.getElementById("cocontinue").addEventListener("click", function () { closeCallout(); setPlaying(true); });
+function drawLeader() {
+  if (coActive < 0) return;
+  const c = CO[coActive];
+  const pt = map.project(c.pos);
+  const box = coEl.getBoundingClientRect();
+  const W = map.getContainer().clientWidth;
+  const H = map.getContainer().clientHeight;
+  const vis = pt.x > 0 && pt.x < W && pt.y > 0 && pt.y < H;
+  ["leadline", "leaddot", "leadline2", "leaddot2"].forEach(function (id) { document.getElementById(id).style.display = vis ? "" : "none"; });
+  const x2 = box.left;
+  const y2 = Math.min(box.bottom - 20, Math.max(box.top + 20, pt.y));
+  ["leadline", "leadline2"].forEach(function (id) { const el = document.getElementById(id); el.setAttribute("x1", pt.x); el.setAttribute("y1", pt.y); el.setAttribute("x2", x2); el.setAttribute("y2", y2); });
+  ["leaddot", "leaddot2"].forEach(function (id) { const el = document.getElementById(id); el.setAttribute("cx", pt.x); el.setAttribute("cy", pt.y); });
+  document.getElementById("cobar").style.width = Math.round(100 * (1 - coLeft / CALLOUT_S)) + "%";
+}
+
+// ---------- playback ----------
+let now = 0;
+let playing = true;
+let rate = DEFAULT_RATE;
+let last = performance.now();
+const END_T = TOTAL_T + 900;
+const filterExt = new deck.DataFilterExtension({ filterSize: 1 });
+
+function layersAt(t) {
+  const fr = frontAt(t);
+  const head = [lerp(LL[fr.i][0], LL[fr.i + 1][0], fr.f), lerp(LL[fr.i][1], LL[fr.i + 1][1], fr.f)];
+  const headS = lerp(S[fr.i], S[fr.i + 1], fr.f);
+  const out = [];
+  const fade = (SHOW_EPILOGUE && epi >= 0) ? EPI_FADE : 1;
+
+  if (SHOW_STAIN) {
+    const st = {};
+    st.id = "stain";
+    st.data = SEGMENTS;
+    st.getPath = function (d) { return d.path; };
+    st.getWidth = function (d) { return d.w * STAIN_FACTOR; };
+    st.widthUnits = "meters";
+    st.widthMinPixels = 4;
+    st.capRounded = true;
+    st.jointRounded = true;
+    st.getColor = function (d) { return d.stc; };
+    st.getFilterValue = function (d) { return d.t; };
+    st.filterRange = [-1, t - STAIN_DELAY_S];
+    st.filterSoftRange = [-1, t - STAIN_DELAY_S - STAIN_FADE_S];
+    st.extensions = [filterExt];
+    st.opacity = fade;
+    out.push(new deck.PathLayer(st));
+  }
+
+  const ribbon = {};
+  ribbon.id = "ribbon";
+  ribbon.data = SEGMENTS;
+  ribbon.getPath = function (d) { return d.path; };
+  ribbon.getWidth = function (d) { return d.w; };
+  ribbon.widthUnits = "meters";
+  ribbon.widthMinPixels = 2;
+  ribbon.capRounded = true;
+  ribbon.jointRounded = true;
+  ribbon.getColor = function (d) { return segColor(d, t); };
+  ribbon.updateTriggers = { getColor: COLOR_MODE === "brown" ? Math.floor(t / 20) : 0 };
+  ribbon.getFilterValue = function (d) { return d.t; };
+  ribbon.filterRange = [-1, t];
+  ribbon.extensions = [filterExt];
+  ribbon.opacity = fade;
+  out.push(new deck.PathLayer(ribbon));
+
+  if (PF) {
+    const bU = {};
+    bU.id = "build-before";
+    bU.data = F_BUILD;
+    bU.getPosition = function (d) { return d.p; };
+    bU.getRadius = BUILDING_PX;
+    bU.radiusUnits = "pixels";
+    bU.getFillColor = [236, 229, 214, 190];
+    bU.getFilterValue = function (d) { return d.t; };
+    bU.filterRange = [t, 1e9];
+    bU.extensions = [filterExt];
+    out.push(new deck.ScatterplotLayer(bU));
+
+    const bF = {};
+    bF.id = "build-flash";
+    bF.data = F_BUILD;
+    bF.getPosition = function (d) { return d.p; };
+    bF.getRadius = BUILDING_PX * 2.2;
+    bF.radiusUnits = "pixels";
+    bF.getFillColor = [255, 150, 70, 220];
+    bF.getFilterValue = function (d) { return d.t; };
+    bF.filterRange = [t - FLASH_S, t];
+    bF.extensions = [filterExt];
+    out.push(new deck.ScatterplotLayer(bF));
+
+    const bD = {};
+    bD.id = "build-after";
+    bD.data = F_BUILD;
+    bD.getPosition = function (d) { return d.p; };
+    bD.getRadius = BUILDING_PX;
+    bD.radiusUnits = "pixels";
+    bD.getFillColor = [34, 20, 10, 240];
+    bD.getFilterValue = function (d) { return d.t; };
+    bD.filterRange = [-1, t - FLASH_S];
+    bD.extensions = [filterExt];
+    out.push(new deck.ScatterplotLayer(bD));
+  }
+
+
+  const parts = {};
+  parts.id = "particles";
+  parts.data = PARTICLES;
+  parts.getPath = function (d) { return d.path; };
+  parts.getTimestamps = function (d) { return d.ts; };
+  parts.getColor = function (d) { return d.c; };
+  parts.getWidth = function (d) { return d.w; };
+  parts.widthUnits = "pixels";
+  parts.widthMinPixels = 2;
+  parts.capRounded = true;
+  parts.trailLength = PARTICLE_TRAIL_S;
+  parts.currentTime = t;
+  parts.fadeTrail = true;
+  parts.opacity = fade;
+  out.push(new deck.TripsLayer(parts));
+
+  if (t > 0 && t < TOTAL_T) {
+    const w = widthAt(headS);
+    const a = xy[fr.i];
+    const b = xy[fr.i + 1];
+    const dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const dir = [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl];
+    const hxy = toXY(head);
+    const pulse = 1 + FRONT_PULSE * Math.sin(performance.now() / 260);
+
+    const dust = {};
+    dust.id = "dust";
+    dust.data = [1.45, 1.15, 0.85].map(function (k, j) { return { p: head, r: w * k * pulse, a: [26, 40, 60][j] }; });
+    dust.getPosition = function (d) { return d.p; };
+    dust.getRadius = function (d) { return d.r; };
+    dust.radiusMinPixels = 6;
+    dust.getFillColor = function (d) { return [205, 178, 135, d.a]; };
+    dust.updateTriggers = { getPosition: t, getRadius: [t, pulse] };
+    out.push(new deck.ScatterplotLayer(dust));
+
+    const snout = {};
+    snout.id = "snout";
+    const LUMPS = [[0.05, 0.0, 0.42], [-0.18, 0.22, 0.36], [-0.18, -0.22, 0.36], [-0.42, 0.08, 0.34], [0.12, 0.18, 0.24], [0.12, -0.2, 0.22]];
+    snout.data = LUMPS.map(function (L, j) { const wob = 1 + 0.08 * Math.sin(performance.now() / 180 + j * 1.7); return { p: toLL([hxy[0] + dir[0] * L[0] * w - dir[1] * L[1] * w, hxy[1] + dir[1] * L[0] * w + dir[0] * L[1] * w]), r: w * L[2] * wob }; });
+    snout.getPosition = function (d) { return d.p; };
+    snout.getRadius = function (d) { return d.r; };
+    snout.radiusMinPixels = 3;
+    snout.getFillColor = [92, 62, 38, 150];
+    snout.updateTriggers = { getPosition: t, getRadius: performance.now() };
+    out.push(new deck.ScatterplotLayer(snout));
+
+    const frame = Math.floor(performance.now() / 70);
+    const spray = [];
+    for (let k = 0; k < FRONT_SPRAY; k++) {
+      const h1 = Math.sin((k + 1) * 12.9898 + frame * 78.233) * 43758.5453;
+      const h2 = Math.sin((k + 1) * 39.3468 + frame * 11.135) * 24634.6345;
+      const h3 = Math.sin((k + 1) * 73.156 + frame * 52.235) * 12345.678;
+      const u = h1 - Math.floor(h1);
+      const v = h2 - Math.floor(h2);
+      const z = h3 - Math.floor(h3);
+      const along = (u * 1.3 - 0.45) * w;
+      const across = (v * 2 - 1) * w * 0.55 * (1 - Math.max(0, along) / (1.2 * w));
+      const q = [hxy[0] + dir[0] * along - dir[1] * across, hxy[1] + dir[1] * along + dir[0] * across];
+      spray.push({ p: toLL(q), s: 1.2 + z * 2.6, c: z < 0.45 ? [120, 116, 108, 230] : (z < 0.8 ? [150, 108, 66, 230] : [215, 190, 150, 210]) });
+    }
+    const sp = {};
+    sp.id = "spray";
+    sp.data = spray;
+    sp.getPosition = function (d) { return d.p; };
+    sp.getRadius = function (d) { return d.s; };
+    sp.radiusUnits = "pixels";
+    sp.getFillColor = function (d) { return d.c; };
+    sp.updateTriggers = { getPosition: frame, getRadius: frame, getFillColor: frame };
+    out.push(new deck.ScatterplotLayer(sp));
+  }
+
+  if (PF) {
+    const pts = [];
+    [[F_BROAD, [127, 179, 230], 4.5], [F_BFOOT, [185, 211, 239], 3], [F_HYDRO, [63, 193, 201], 6], [F_DAM, [242, 166, 90], 5]].forEach(function (g) {
+      g[0].forEach(function (d) {
+        const age = t - d.t;
+        const flash = age >= 0 && age < FLASH_S;
+        pts.push({ p: d.p, r: g[2] * (flash ? 1.8 - 0.8 * age / FLASH_S : 1), fill: age < 0 ? g[1].concat([235]) : (flash ? [255, 120, 50, 255] : [70, 44, 26, 240]), line: age < 0 ? [20, 20, 20, 200] : g[1].concat([255]) });
+      });
+    });
+    const fp = {};
+    fp.id = "features";
+    fp.data = pts;
+    fp.getPosition = function (d) { return d.p; };
+    fp.getRadius = function (d) { return d.r; };
+    fp.radiusUnits = "pixels";
+    fp.getFillColor = function (d) { return d.fill; };
+    fp.stroked = true;
+    fp.getLineColor = function (d) { return d.line; };
+    fp.lineWidthMinPixels = 1.2;
+    out.push(new deck.ScatterplotLayer(fp));
+
+    const hl = {};
+    hl.id = "hydro-labels";
+    hl.data = F_HYDRO.filter(function (d) { return d.name && t >= d.t; });
+    hl.getPosition = function (d) { return d.p; };
+    hl.getText = function (d) { return d.name; };
+    hl.getSize = 11;
+    hl.getColor = [160, 225, 230, 230];
+    hl.getPixelOffset = [8, -8];
+    hl.getTextAnchor = "start";
+    hl.fontFamily = "Segoe UI, Helvetica, Arial, sans-serif";
+    hl.fontWeight = 600;
+    hl.outlineWidth = 3;
+    hl.outlineColor = [20, 30, 32, 255];
+    hl.fontSettings = { sdf: true };
+    hl.updateTriggers = { getText: hl.data.length };
+    out.push(new deck.TextLayer(hl));
+  }
+
+  if (SHOW_SHOCK) {
+    const wall0 = t / effRate(0);
+    const shock = [];
+    for (let k = 0; k < SHOCK_RINGS; k++) {
+      const age = wall0 - k * SHOCK_GAP_S;
+      if (age > 0 && age < SHOCK_WALL_S) {
+        const f = age / SHOCK_WALL_S;
+        shock.push({ r: SHOCK_MAX_KM * 1000 * Math.pow(f, 0.7), a: Math.round(255 * (1 - Math.pow(f, 1.6))), w: SHOCK_WIDTH_PX * (1 - k * 0.15) });
+      }
+    }
+    const se = {};
+    se.id = "shock-edge";
+    se.data = shock;
+    se.getPosition = COLLAPSE_SITE;
+    se.getRadius = function (d) { return d.r; };
+    se.radiusUnits = "meters";
+    se.filled = false;
+    se.stroked = true;
+    se.getLineColor = function (d) { return SHOCK_EDGE.concat([Math.round(d.a * 0.75)]); };
+    se.getLineWidth = function (d) { return d.w * 2.2; };
+    se.lineWidthUnits = "pixels";
+    se.updateTriggers = { getRadius: t, getLineColor: t, getLineWidth: t };
+    out.push(new deck.ScatterplotLayer(se));
+
+    const sr = {};
+    sr.id = "shock";
+    sr.data = shock;
+    sr.getPosition = COLLAPSE_SITE;
+    sr.getRadius = function (d) { return d.r; };
+    sr.radiusUnits = "meters";
+    sr.filled = false;
+    sr.stroked = true;
+    sr.getLineColor = function (d) { return SHOCK_CORE.concat([d.a]); };
+    sr.getLineWidth = function (d) { return d.w; };
+    sr.lineWidthUnits = "pixels";
+    sr.updateTriggers = { getRadius: t, getLineColor: t, getLineWidth: t };
+    out.push(new deck.ScatterplotLayer(sr));
+
+    if (wall0 > 0 && wall0 < 1.2) {
+      const g = wall0 / 1.2;
+      const fl = {};
+      fl.id = "shock-flash";
+      fl.data = [{ r: 400 + 3500 * g, a: Math.round(170 * (1 - g)) }];
+      fl.getPosition = COLLAPSE_SITE;
+      fl.getRadius = function (d) { return d.r; };
+      fl.radiusUnits = "meters";
+      fl.getFillColor = function (d) { return [255, 244, 225, d.a]; };
+      fl.updateTriggers = { getRadius: t, getFillColor: t };
+      out.push(new deck.ScatterplotLayer(fl));
+    }
+  }
+
+  if (SHOW_EPILOGUE && epi >= 0) {
+    const f = lakeFill(epi);
+    const poly = LAKE_POLY.map(function (q) { return [LAKE_DAM[0] + (q[0] - LAKE_DAM[0]) * f, LAKE_DAM[1] + (q[1] - LAKE_DAM[1]) * f]; });
+    const over = epi > 6.5 && epi < 10;
+    const lk = {};
+    lk.id = "lake";
+    lk.data = [{ polygon: poly }];
+    lk.getPolygon = function (d) { return d.polygon; };
+    lk.getFillColor = [58, 132, 190, 215];
+    lk.stroked = true;
+    lk.getLineColor = [200, 232, 250, 255];
+    lk.getLineWidth = over ? 2 + 2 * Math.abs(Math.sin(epi * 6)) : 1.5;
+    lk.lineWidthUnits = "pixels";
+    lk.updateTriggers = { getPolygon: f, getLineWidth: epi };
+    out.push(new deck.PolygonLayer(lk));
+
+    const dm = {};
+    dm.id = "dam";
+    dm.data = [{ p: LAKE_DAM }];
+    dm.getPosition = function (d) { return d.p; };
+    dm.getRadius = 160;
+    dm.radiusUnits = "meters";
+    dm.getFillColor = [104, 92, 80, 235];
+    dm.stroked = true;
+    dm.getLineColor = [30, 22, 14, 255];
+    dm.lineWidthMinPixels = 1.5;
+    out.push(new deck.ScatterplotLayer(dm));
+
+    const ll2 = {};
+    ll2.id = "lake-labels";
+    ll2.data = [{ p: [LAKE_DAM[0], LAKE_DAM[1] - 0.0022], t: "debris dam", dy: 0 }, { p: [LAKE_CENTRE[0], LAKE_CENTRE[1] + 0.0009], t: f > 0.3 ? "barrier lake" : "", dy: -6 }];
+    ll2.getPosition = function (d) { return d.p; };
+    ll2.getText = function (d) { return d.t; };
+    ll2.getSize = 15;
+    ll2.characterSet = "auto";
+    ll2.getColor = [255, 250, 240, 255];
+    ll2.getPixelOffset = function (d) { return [0, d.dy]; };
+    ll2.fontFamily = "Segoe UI, Helvetica, Arial, sans-serif";
+    ll2.fontWeight = 600;
+    ll2.outlineWidth = 3;
+    ll2.outlineColor = [30, 22, 14, 255];
+    ll2.fontSettings = { sdf: true };
+    ll2.updateTriggers = { getText: f > 0.3, getPosition: 1 };
+    out.push(new deck.TextLayer(ll2));
+  }
+
+  const rings = [];
+  TOWN_DATA.forEach(function (d) {
+    const wall = (t - d.t) / effRate(d.t);
+    for (let k = 0; k < RIPPLE_RINGS; k++) {
+      const age = wall - k * 0.45;
+      if (age > 0 && age < RIPPLE_WALL_S) {
+        const f = age / RIPPLE_WALL_S;
+        rings.push({ p: d.pos, r: 6 + RIPPLE_MAX_PX * (0.6 + 0.4 * d.strength) * Math.sqrt(f), a: Math.round(255 * (1 - f)) });
+      }
+    }
+  });
+  const rp = {};
+  rp.id = "ripples";
+  rp.data = rings;
+  rp.getPosition = function (d) { return d.p; };
+  rp.getRadius = function (d) { return d.r; };
+  rp.radiusUnits = "pixels";
+  rp.filled = false;
+  rp.stroked = true;
+  rp.getLineColor = function (d) { return [255, 196, 120, d.a]; };
+  rp.getLineWidth = 3;
+  rp.lineWidthUnits = "pixels";
+  rp.updateTriggers = { getRadius: t, getLineColor: t };
+  out.push(new deck.ScatterplotLayer(rp));
+
+  const dots = {};
+  dots.id = "towns";
+  dots.data = TOWN_DATA;
+  dots.getPosition = function (d) { return d.pos; };
+  dots.getRadius = 4;
+  dots.radiusUnits = "pixels";
+  dots.getFillColor = function (d) { return t >= d.t ? [255, 140, 60, 255] : [245, 240, 230, 230]; };
+  dots.stroked = true;
+  dots.getLineColor = [40, 30, 20, 255];
+  dots.lineWidthMinPixels = 1;
+  dots.updateTriggers = { getFillColor: TOWN_DATA.filter(function (d) { return t >= d.t; }).length };
+  out.push(new deck.ScatterplotLayer(dots));
+
+  const lab = {};
+  lab.id = "labels";
+  lab.data = TOWN_DATA;
+  lab.getPosition = function (d) { return d.pos; };
+  lab.getText = function (d) { return d.name; };
+  lab.getSize = 13;
+  lab.getColor = [255, 250, 240, 255];
+  lab.getPixelOffset = function (d) { return [10, d.dy]; };
+  lab.getTextAnchor = "start";
+  lab.fontFamily = "Segoe UI, Helvetica, Arial, sans-serif";
+  lab.fontWeight = 600;
+  lab.outlineWidth = 3;
+  lab.outlineColor = [30, 22, 14, 255];
+  lab.fontSettings = { sdf: true };
+  out.push(new deck.TextLayer(lab));
+
+  const tags = {};
+  tags.id = "timetags";
+  tags.data = TOWN_DATA.filter(function (d) { return t >= d.t; });
+  tags.getPosition = function (d) { return d.pos; };
+  tags.getText = function (d) { return tag(d); };
+  tags.getSize = function (d) { return d.reported ? 13 : 11; };
+  tags.getColor = function (d) { return d.reported ? [255, 176, 100, 255] : [235, 222, 200, 150]; };
+  tags.getPixelOffset = function (d) { return [10, d.dy + 14]; };
+  tags.getTextAnchor = "start";
+  tags.fontFamily = "Segoe UI, Helvetica, Arial, sans-serif";
+  tags.fontWeight = 700;
+  tags.outlineWidth = 3;
+  tags.outlineColor = [30, 22, 14, 255];
+  tags.fontSettings = { sdf: true };
+  tags.updateTriggers = { getText: tags.data.length };
+  out.push(new deck.TextLayer(tags));
+
+  return { layers: out, head: head, headS: headS };
+}
+
+// ---------- elevation profile strip ----------
+const PROF = (SHOW_PROFILE && window.PROFILE && Array.isArray(window.PROFILE.elev)) ? window.PROFILE : null;
+const profBox = document.getElementById("profile");
+const profCv = document.getElementById("profcv");
+if (!PROF) profBox.style.display = "none";
+function profElevAt(frac) {
+  const e = PROF.elev;
+  const x = Math.min(1, Math.max(0, frac)) * (e.length - 1);
+  const i = Math.floor(x);
+  const j = Math.min(e.length - 1, i + 1);
+  return e[i] + (e[j] - e[i]) * (x - i);
+}
+function drawProfile(headS) {
+  if (!PROF) return null;
+  const dpr = window.devicePixelRatio || 1;
+  const W = profCv.clientWidth;
+  const H = profCv.clientHeight;
+  if (profCv.width !== Math.round(W * dpr) || profCv.height !== Math.round(H * dpr)) { profCv.width = Math.round(W * dpr); profCv.height = Math.round(H * dpr); }
+  const c = profCv.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const L = 56;
+  const R = 10;
+  const Tp = 20;
+  const B = 16;
+  const e = PROF.elev;
+  const yMax = Math.max(PROF.source_elev || 0, Math.max.apply(null, e)) * 1.08;
+  const X = function (frac) { return L + frac * (W - L - R); };
+  const Y = function (m) { return Tp + (1 - m / yMax) * (H - Tp - B); };
+  const fracHead = Math.min(1, Math.max(0, headS / TOTAL_M));
+  c.font = "11px 'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif";
+  c.fillStyle = "#8f806b";
+  c.strokeStyle = "rgba(201,184,156,0.15)";
+  c.lineWidth = 1;
+  for (let m = 0; m <= yMax; m += 1000) {
+    c.beginPath();
+    c.moveTo(L, Y(m));
+    c.lineTo(W - R, Y(m));
+    c.stroke();
+    c.textAlign = "right";
+    c.fillText(m.toLocaleString("en-US") + " m", L - 4, Y(m) + 4);
+  }
+  const totKm = PROF.total_km;
+  c.textAlign = "center";
+  for (let k = 0; k <= totKm; k += 50) c.fillText(k + " km", X(k / totKm), H - 3);
+  function area(f0, f1, fill) {
+    c.beginPath();
+    c.moveTo(X(f0), Y(0));
+    const n = Math.max(2, Math.round((f1 - f0) * e.length));
+    for (let q = 0; q <= n; q++) { const f = f0 + (f1 - f0) * q / n; c.lineTo(X(f), Y(profElevAt(f))); }
+    c.lineTo(X(f1), Y(0));
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+  area(0, 1, "rgba(243,234,217,0.13)");
+  for (let px = 0; px < W - L - R; px += 2) {
+    const kmx = px / (W - L - R) * totKm;
+    const sc = stageColor(kmx);
+    c.fillStyle = "rgba(" + sc[0] + "," + sc[1] + "," + sc[2] + ",0.95)";
+    c.fillRect(L + px, Y(0) - 4, 2, 4);
+  }
+  c.font = "10px 'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif";
+  c.fillStyle = "#cdbb9c";
+  c.textAlign = "left";
+  STAGES.forEach(function (st) { c.fillText(st[1], X(st[0] / totKm) + 3, Y(0) - 7); });
+  c.font = "11px 'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif";
+  if (fracHead > 0) area(0, fracHead, "rgba(150,96,52,0.9)");
+  c.beginPath();
+  for (let q = 0; q < e.length; q += 2) { const f = q / (e.length - 1); if (q === 0) c.moveTo(X(f), Y(e[q])); else c.lineTo(X(f), Y(e[q])); }
+  c.strokeStyle = "rgba(243,234,217,0.55)";
+  c.lineWidth = 1.2;
+  c.stroke();
+  if (PROF.source_elev) {
+    c.fillStyle = "#e8d9c0";
+    c.beginPath();
+    c.moveTo(X(0), Y(PROF.source_elev) - 5);
+    c.lineTo(X(0) - 5, Y(PROF.source_elev) + 4);
+    c.lineTo(X(0) + 5, Y(PROF.source_elev) + 4);
+    c.closePath();
+    c.fill();
+    c.textAlign = "left";
+    c.fillText("collapse site (approx.)", X(0) + 8, Y(PROF.source_elev) + 4);
+  }
+  let lastX = -999;
+  TOWN_DATA.forEach(function (d) {
+    const f = d.km * 1000 / TOTAL_M;
+    const x = X(f);
+    const y = Y(profElevAt(f));
+    const hit = now >= d.t;
+    c.fillStyle = hit ? (d.reported ? "#f0a35e" : "#d8c4a4") : "#7d6f5c";
+    c.beginPath();
+    c.arc(x, y, 2.5, 0, Math.PI * 2);
+    c.fill();
+    if (x - lastX > 52 && d.strength >= 2) {
+      c.textAlign = "left";
+      c.fillText(d.name, x + 3, y - 6);
+      lastX = x;
+    }
+  });
+  const hx = X(fracHead);
+  const he = profElevAt(fracHead);
+  const hy = Y(he);
+  c.strokeStyle = "rgba(255,214,150,0.6)";
+  c.setLineDash([3, 3]);
+  c.beginPath();
+  c.moveTo(hx, Tp - 4);
+  c.lineTo(hx, Y(0));
+  c.stroke();
+  c.setLineDash([]);
+  c.fillStyle = "#5c3d22";
+  c.strokeStyle = "#f3d9b0";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(hx, hy, 5, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#f3ead9";
+  c.font = "600 12px 'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif";
+  c.textAlign = "left";
+  c.fillText("Elevation along the flow path. Front at " + Math.round(he).toLocaleString("en-US") + " m, " + Math.round(e[0] - he).toLocaleString("en-US") + " m below where the river line starts", L, 12);
+  return he;
+}
+
+const scrub = document.getElementById("scrub");
+function render() {
+  const r = layersAt(now);
+  drawProfile(r.headS);
+  KEYS_SHOWN.forEach(function (k, j) { document.getElementById("rc" + j).textContent = countReached(k[1], now).toLocaleString("en-US") + " of " + k[1].length.toLocaleString("en-US"); });
+  overlay.setProps({ layers: r.layers });
+  if (SHOW_EPILOGUE && epi >= 0) {
+    document.getElementById("clock").textContent = epiDate(epi);
+    document.getElementById("elapsed").textContent = "The days after: the barrier lake";
+  } else {
+    document.getElementById("clock").textContent = fmtClock(START_CLOCK_S + now);
+    document.getElementById("elapsed").textContent = "Nepal time, +" + fmtElapsed(now) + " since collapse";
+  }
+  const stKm = r.headS / 1000;
+  const stC = stageColor(stKm);
+  document.getElementById("stage").textContent = now < TOTAL_T ? stageName(stKm) : "Passed";
+  document.getElementById("stagesw").style.background = "rgba(" + stC[0] + "," + stC[1] + "," + stC[2] + ",1)";
+  document.getElementById("dist").textContent = (r.headS / 1000).toFixed(1) + " km";
+  document.getElementById("speed").textContent = (now < TOTAL_T ? Math.round(speedAtS(r.headS) * 3.6) : 0) + " km/h";
+  document.getElementById("rateinfo").textContent = "Playback: 1 second shows " + (effRate(now) / 60).toFixed(1) + " minutes";
+  TOWN_DATA.forEach(function (d, k) { document.getElementById("tw" + k).classList.toggle("hit", now >= d.t); });
+  scrub.value = Math.round(1000 * now / END_T);
+  updateCaption(now);
+  padRight += ((coActive >= 0 ? coEl.offsetWidth + CALLOUT_SHIFT_EXTRA : 0) - padRight) * 0.12;
+  if (cameraSel.value === "follow" && now < TOTAL_T) map.jumpTo({ center: r.head, padding: { top: FOLLOW_PADDING.top, bottom: FOLLOW_PADDING.bottom, left: FOLLOW_PADDING.left, right: FOLLOW_PADDING.right + padRight } });
+  drawLeader();
+}
+
+function effRate(t) {
+  const fr = frontAt(Math.min(t, TOTAL_T - 1));
+  const v = SPEED[Math.min(N - 1, fr.i)] * 3.6;
+  return rate * Math.pow(WARP_REF_KMH / Math.max(v, 1), WARP);
+}
+
+function tick(ms) {
+  const dt = Math.min(0.1, (ms - last) / 1000);
+  last = ms;
+  if (playing) {
+    if (coActive >= 0) {
+      coLeft -= dt;
+      if (coLeft <= 0) closeCallout();
+    } else if (now < END_T) {
+      let next = Math.min(END_T, now + dt * effRate(now));
+      if (document.getElementById("stops").checked) {
+        for (let k = 0; k < CO.length; k++) {
+          const tc = coTrigger(CO[k]);
+          if (!CO[k].done && tc > now && tc <= next) { next = tc; openCallout(k); break; }
+        }
+      }
+      now = next;
+      if (now >= END_T && !SHOW_EPILOGUE) { playing = false; document.getElementById("play").textContent = "Play"; }
+      if (now >= END_T && SHOW_EPILOGUE) startEpilogue();
+    } else if (SHOW_EPILOGUE) {
+      if (epi < 0) startEpilogue();
+      epi += dt;
+      if (epi >= EPI_WALL_S) { epi = EPI_WALL_S; playing = false; document.getElementById("play").textContent = "Play"; }
+    }
+  }
+  render();
+  requestAnimationFrame(tick);
+}
+
+function startEpilogue() {
+  epi = 0;
+  if (cameraSel.value === "follow") map.easeTo({ center: LAKE_CENTRE, zoom: 14.3, duration: 2200, padding: FOLLOW_PADDING });
+}
+document.getElementById("play").addEventListener("click", function () {
+  if (now >= END_T && (!SHOW_EPILOGUE || epi >= EPI_WALL_S)) { now = 0; epi = -1; resetCallouts(0); }
+  setPlaying(!playing);
+});
+document.getElementById("restart").addEventListener("click", function () { now = 0; epi = -1; resetCallouts(0); setPlaying(true); });
+document.getElementById("rate").addEventListener("change", function (e) { rate = Number(e.target.value); });
+scrub.addEventListener("input", function (e) { now = END_T * Number(e.target.value) / 1000; epi = -1; resetCallouts(now); });
+document.addEventListener("keydown", function (e) { if (e.code === "Space") { e.preventDefault(); document.getElementById("play").click(); } });
+
+rate = DEFAULT_RATE;
+console.log("path km", (TOTAL_M / 1000).toFixed(1), "duration min", (TOTAL_T / 60).toFixed(1), "vmax kmh", (V_MAX * 3.6).toFixed(0), "vmin kmh", (V_MIN * 3.6).toFixed(0));
+TOWN_DATA.forEach(function (d) { console.log(d.name, d.km.toFixed(1), "km", (d.t / 60).toFixed(1), "min"); });
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
