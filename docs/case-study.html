@@ -112,10 +112,10 @@ td.num.water { color: var(--water); font-weight: 700; }
 }
 
 /* ---------- PDF and printing ---------- */
-@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+@page { size: A4; margin: 14mm 15mm 14mm 15mm; }
 @media print {
   #zoom { display: none !important; }
-  body { font-size: 10pt; line-height: 1.4; }
+  body { font-size: 10pt; line-height: 1.36; }
   a { color: var(--ink); text-decoration: none; }
   .opening { grid-template-columns: minmax(0, 1fr) 70mm; gap: 8mm; padding: 0 0 4mm; max-width: none; }
   .opening h1 { font-size: 26pt; }
@@ -123,10 +123,10 @@ td.num.water { color: var(--water); font-weight: 700; }
   .web-link { display: none; }
   .line { padding: 0; max-width: none; }
   .line-inner { max-width: none; margin-left: 0; }
-  section { margin-top: 4mm; }
+  section { margin-top: 3mm; }
   p, ul.plain li { orphans: 3; widows: 3; }
   h2 { font-size: 15pt; break-after: avoid; }
-  h3 { font-size: 11.5pt; margin-top: 4mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin-top: 3mm; break-after: avoid; }
   .figure-line b { font-size: 17pt; }
   .wide { break-inside: avoid; }
   .wide img { max-height: 52mm; width: auto; max-width: 100%; }
@@ -136,17 +136,22 @@ td.num.water { color: var(--water); font-weight: 700; }
   tr { break-inside: avoid; }
   .figure-line { break-inside: avoid; }
   .table-wrap { overflow: visible; }   /* a scrolling box cannot be split across pages */
-  .wide.small img { max-height: 34mm; }
+  .wide.small img { max-height: 26mm; }
+  .wide.beside { float: right; width: 70mm; margin: 1mm 0 2mm 5mm; }
+  .wide.beside img { max-height: none; width: 100%; height: auto; }
+  .wide.beside figcaption { font-size: 8pt; }
   .wide.tiny img { max-height: 34mm; }
-  .wide.strip img { max-height: 58mm; }
-  .wide.chart img { max-height: 64mm; width: 100%; height: auto; }
-  .wide.chart.short img { max-height: 40mm; }
+  .wide.strip img { max-height: 34mm; }
+  .wide.chart img { max-height: 44mm; width: auto; max-width: 100%; height: auto; }
+  .wide.chart.short img { max-height: 26mm; }
   th, td { padding: 1mm 4mm 1mm 0; }
   td.num, td.num + td.num, th + th, td.num + td:not(.num) { padding-left: 5mm; }
   td:first-child { white-space: nowrap; }
   table.list td:first-child { white-space: normal; }
   .figure-line span { font-size: 9pt; }
   .terminus { margin-top: 4mm; padding-top: 2mm; font-size: 8.5pt; }
+  .links { font-size: 9pt; }
+  .links li { margin: 1.2mm 0; }
   .links a[href^="http"]::after { content: " (" attr(href) ")"; font-weight: 400; color: var(--muted); }
 }
 </style>
@@ -160,7 +165,8 @@ td.num.water { color: var(--water); font-weight: 700; }
     <p class="byline">Lik Ren Tai, November 2026</p>
     <ul class="links">
       <li><a href="https://likrentai.github.io/langtangflow/">Open the 2D map</a></li>
-      <li><a href="https://likrentai.github.io/langtangflow/cesium.html">Open the 3D view (desktop)</a></li>
+      <li><a href="https://likrentai.github.io/langtangflow/cesium.html">Open the 3D globe (desktop)</a></li>
+      <li><a href="https://likrentai.github.io/langtangflow/terrain.html">Open the 3D terrain (desktop)</a></li>
       <li><a href="https://github.com/likrentai/langtangflow">Code, notebooks and data notes on GitHub</a></li>
       <li class="web-link"><a href="case-study.pdf">Download this case study as a PDF</a></li>
     </ul>
@@ -185,26 +191,27 @@ td.num.water { color: var(--water); font-weight: 700; }
   <div class="table-wrap"><table class="list">
     <tr><th>What</th><th>Source</th><th>Used for</th></tr>
     <tr><td>Rivers, buildings, bridges, roads, hydropower and dams</td><td>OpenStreetMap, through Overpass and the Geofabrik Nepal extract</td><td>The river line (205 km) and what lay along it</td></tr>
-    <tr><td>Elevation</td><td>Mapzen Terrarium tiles (open data on AWS)</td><td>The river bed profile and the fall per stretch</td></tr>
+    <tr><td>Elevation</td><td>Mapzen Terrarium tiles (open data on AWS)</td><td>The river bed profile, the fall per stretch, and the ground and flow surface of the 3D terrain</td></tr>
     <tr><td>Times the flow passed named places</td><td>Gauge records of Nepal's Department of Hydrology and Meteorology (via the public timeline), ADRC, the Ocean Policy Research Institute, ICIMOD, USGS</td><td>Seven anchor times from 08:37 to 15:30</td></tr>
     <tr><td>Satellite pictures before and after</td><td>Copernicus Sentinel-2, through the Earth Search catalogue</td><td>Before and after views at five stops</td></tr>
     <tr><td>The barrier lake and the flow's character</td><td>Kathmandu Post, Down To Earth, PreventionWeb, an EarthArXiv preprint</td><td>The epilogue and the flow stages</td></tr>
-    <tr><td>Base maps</td><td>Esri World Imagery; Cesium World Terrain and Bing aerial imagery via Cesium ion</td><td>The 2D and 3D backgrounds</td></tr>
+    <tr><td>Base maps</td><td>Esri World Imagery and World Hillshade; Cesium World Terrain and Bing aerial imagery via Cesium ion</td><td>The 2D and 3D backgrounds</td></tr>
   </table></div>
   <p>Every anchor time is listed with its source and how firm it is (instrument, two sources, or a single report). Between the anchors, the motion of the front is designed, not measured.</p>
 </section>
 
 <section>
-  <h2>Two views, five notebooks</h2>
+  <h2>Three views, seven notebooks</h2>
   <div class="table-wrap"><table class="list">
     <tr><th>Page</th><th>What it shows</th></tr>
     <tr><td>2D map (MapLibre and deck.gl)</td><td>The flow on satellite imagery or relief, with particles, ripples at towns, a fading mud stain, an elevation strip, running counts of what the flow passed, timed captions, satellite stops and the barrier lake epilogue.</td></tr>
-    <tr><td>3D view (CesiumJS)</td><td>The same story draped on real terrain, with the camera following the front from a height and angle the viewer chooses. Best on a desktop.</td></tr>
-    <tr><td>Notebooks (Python)</td><td>00 the river line; 01 the elevation profile; 02 what lay in the path; 03 the satellite pictures; 04 the stills, filmstrip and animation for this page.</td></tr>
+    <tr><td>3D globe (CesiumJS)</td><td>The same story draped on real terrain, with the camera following the front from a height and angle the viewer chooses. Best on a desktop.</td></tr>
+    <tr><td>3D terrain (deck.gl)</td><td>The whole river at true height: a flow surface baked in Python and trimmed by the real ground, a mud stain, debris particles and the barrier lake. The camera slides with the front; the viewer turns and tilts. Best on a desktop.</td></tr>
+    <tr><td>Notebooks (Python)</td><td>00 the river line; 01 the elevation profile; 02 what lay in the path; 03 the satellite pictures; 04 the stills, filmstrip and animation for this page; 05 the flow surface on a test stretch; 06 the flow surface for the whole river.</td></tr>
   </table></div>
   <figure class="wide small">
     <img src="images/cs_pages.jpg" width="1612" height="450" alt="Left: the 2D map at 10:40, a wide pale brown flow winding through green hills to Galchhi. Right: the 3D view at 09:20, a darker brown flow draped on steep terrain reaching Betrawati, with Trishuli and Devighat to the south">
-    <figcaption>Left: the 2D map at 10:40, as the muddy flood reaches Galchhi. Right: the 3D view at 09:20, the flow draped on Cesium World Terrain at Betrawati.</figcaption>
+    <figcaption>Left: the 2D map at 10:40, as the muddy flood reaches Galchhi. Right: the 3D globe at 09:20, the flow draped on Cesium World Terrain at Betrawati.</figcaption>
   </figure>
 </section>
 
@@ -246,8 +253,20 @@ td.num.water { color: var(--water); font-weight: 700; }
     <figcaption>Six moments from the 2D map, from the collapse at 08:37 to the barrier lake two days later.</figcaption>
   </figure>
 
+  <h3 class="flow">On true-height terrain, the valley gives the flow its shape</h3>
+  <div class="figure-line flow"><b>80 m</b><span>median width of the 3D flow for its designed depth: 66 m above Syabrubesi, 129 m where the valley opens</span></div>
+  <figure class="wide small beside">
+    <img src="images/cs_terrain.jpg" width="800" height="450" alt="The 3D terrain page at 09:00: a brown flow speckled with pale and dark debris winds up a narrow valley between a sunlit grassy slope on the left and a dark forested slope in shadow on the right">
+    <figcaption>The 3D terrain page at 09:00, looking up the gorge below Syabrubesi about 3 km behind the front. True heights; the real valley walls trim the flow surface.</figcaption>
+  </figure>
+  <p>The third page shows the whole flow at true height, with no vertical exaggeration. A notebook bakes a flow surface along the river, the smoothed bed plus a depth falling from 15 m in the gorges to 5 m on the plains, and the real ground hides whatever lies inside the slopes. So the valley draws the outline: a thin thread between walls a kilometre high, widening where the floor opens out. The widths follow from the designed depth; they show where the valley gave the flow room, not how deep it was.</p>
+
   <h3>What lay in the path</h3>
   <div class="figure-line"><b>1,743</b><span>mapped buildings within 100 m of the river line, with 61 road bridges, 40 footbridges and 7 hydropower schemes nearby</span></div>
+  <figure class="wide small tiny beside">
+    <img src="images/cs_betrawati.jpg" width="812" height="400" alt="Two Sentinel-2 satellite pictures of Betrawati, 4 km across. On 12 August a narrow pale river winds through green hills past the town. On 27 August the river bed is several times wider, a broad grey band of fresh debris through the town, with clouds in the lower right">
+    <figcaption>Betrawati, 4 km across, on 12 August (left) and 27 August (right), the day after. Contains modified Copernicus Sentinel data 2026.</figcaption>
+  </figure>
   <p>Very little was mapped on the steep upper stretches; most of what lay in the path was below Syabrubesi, where the valley has room for villages, roads and hydropower. Five of the seven hydropower schemes lie in the 31 km between Syabrubesi and Betrawati. These counts measure exposure, not damage: they say what was close to the river, not what was destroyed.</p>
   <div class="table-wrap"><table>
     <tr><th>Stretch</th><th style="text-align:right">Buildings</th><th style="text-align:right">Road bridges</th><th style="text-align:right">Footbridges</th><th style="text-align:right">Hydropower</th><th style="text-align:right">Main road km</th></tr>
@@ -258,10 +277,6 @@ td.num.water { color: var(--water); font-weight: 700; }
     <tr><td>Malekhu to Muglin</td><td class="num">523</td><td class="num">11</td><td class="num">19</td><td class="num">0</td><td class="num">29.5</td></tr>
     <tr><td>Muglin to Gaidakot</td><td class="num">269</td><td class="num">28</td><td class="num">7</td><td class="num">0</td><td class="num">25.9</td></tr>
   </table></div>
-  <figure class="wide small tiny">
-    <img src="images/cs_betrawati.jpg" width="812" height="400" alt="Two Sentinel-2 satellite pictures of Betrawati, 4 km across. On 12 August a narrow pale river winds through green hills past the town. On 27 August the river bed is several times wider, a broad grey band of fresh debris through the town, with clouds in the lower right">
-    <figcaption>Betrawati, 4 km across, on 12 August (left) and 27 August (right), the day after. Contains modified Copernicus Sentinel data 2026.</figcaption>
-  </figure>
 
   <h3 class="water">The days after: a lake that drained quietly</h3>
   <div class="figure-line water"><b>2 million m³</b><span>of water held behind a debris dam about 60 m high, just north of the border, on 27 August</span></div>
@@ -275,13 +290,14 @@ td.num.water { color: var(--water); font-weight: 700; }
     <li><b>Two places with nearly the same name.</b> Devighat in Nuwakot (81 km) and Devghat in Chitwan (198 km) are 117 km apart along the river; reports that mix them up were checked against the map.</li>
     <li><b>A speed curve that overshot.</b> A smooth curve through the anchor times gave peaks of 235 km/h, faster than any reported stretch. It was replaced by the average speed of each stretch, blended over 3 km at the joins and rescaled so every anchor time is exact.</li>
     <li><b>Map servers that refused the queries.</b> The public Overpass servers turned down or timed out the large feature queries, so the buildings, bridges and hydropower came from the full Geofabrik extract for Nepal (415 MB), read with pyosmium.</li>
+    <li><b>A flow that broke into pieces in 3D.</b> Far away, the graphics card reads smaller copies of the texture, where a strip 50 to 80 m wide blends with dry ground, so the narrow flow showed gaps. A lower cut-off for wet pixels and a small lift towards the camera closed them. A row of elevation tiles with pixels 7,300 m too low is repaired.</li>
     <li><b>Clouds in August.</b> The monsoon left few clear Sentinel-2 scenes. The scene classification layer was used to pick, for each stop, the clearest dates before and after the event.</li>
   </ul>
 </section>
 
 <section>
   <h2>Limits</h2>
-  <p>This is an illustrative reconstruction. The times at named places are reported; the motion between them, the widths of the flow and its stages are designed to match those times and the published descriptions, not modelled from physics. The arrival times at Muglin and Gaidakot rest on single, less precise reports. Counts of buildings and bridges come from OpenStreetMap, which is uneven in rural Nepal and almost empty on the Tibetan side of the border, and they measure what was close to the river, not what was damaged. The lake shape is traced along the river and sized to the published area. Casualty figures changed for weeks after the event and are left out.</p>
+  <p>This is an illustrative reconstruction. The times at named places are reported; the motion between them, the widths of the flow and its stages are designed to match those times and the published descriptions, not modelled from physics. The arrival times at Muglin and Gaidakot rest on single, less precise reports. Counts of buildings and bridges come from OpenStreetMap, which is uneven in rural Nepal and almost empty on the Tibetan side of the border, and they measure what was close to the river, not what was damaged. The lake shape is traced along the river and sized to the published area. The depth of the 3D flow is designed, so its outline is illustrative. Casualty figures changed for weeks after the event and are left out.</p>
 </section>
 
 <section>
@@ -296,7 +312,7 @@ td.num.water { color: var(--water); font-weight: 700; }
 <section>
   <h2>About</h2>
   <p>Lik Ren Tai applies data science in two fields: environmental science and railway systems. This project was built with Python (networkx, pyosmium, rasterio, pystac-client, Playwright, matplotlib), MapLibre GL JS, deck.gl and CesiumJS.</p>
-  <p class="terminus">Rivers, buildings, bridges, roads and hydropower: © OpenStreetMap contributors (ODbL), via Overpass and Geofabrik. Elevation: Mapzen Terrarium tiles. Satellite pictures: contains modified Copernicus Sentinel data 2026, via Earth Search. Imagery: Esri World Imagery; Cesium World Terrain and Bing Maps via Cesium ion. Times and descriptions: Department of Hydrology and Meteorology, Nepal; ADRC; Ocean Policy Research Institute (Sasakawa Peace Foundation); ICIMOD; USGS; PreventionWeb; Down To Earth; The Kathmandu Post. This is an independent project, not affiliated with or endorsed by any of the sources.</p>
+  <p class="terminus">Rivers, buildings, bridges, roads and hydropower: © OpenStreetMap contributors (ODbL), via Overpass and Geofabrik. Elevation: Mapzen Terrarium tiles. Satellite pictures: contains modified Copernicus Sentinel data 2026, via Earth Search. Imagery: Esri World Imagery and World Hillshade; Cesium World Terrain and Bing Maps via Cesium ion. Times and descriptions: Department of Hydrology and Meteorology, Nepal; ADRC; Ocean Policy Research Institute (Sasakawa Peace Foundation); ICIMOD; USGS; PreventionWeb; Down To Earth; The Kathmandu Post. This is an independent project, not affiliated with or endorsed by any of the sources.</p>
 </section>
 
 </div>

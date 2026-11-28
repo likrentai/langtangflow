@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Langtang debris flow, 26 August 2026: 3D terrain</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://unpkg.com/deck.gl@9.4.1/dist.min.js"></script>
+<script src="data/river.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", Helvetica, Arial, sans-serif; background: linear-gradient(#7f9db8 0%, #b9c9d6 55%, #dfe4e6 100%); }
+  #map { position: absolute; inset: 0; }
+  .panel { position: absolute; z-index: 10; background: rgba(28, 22, 16, 0.86); color: #f3ead9; border-radius: 8px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); font-size: 13px; }
+  #info { top: 12px; left: 12px; width: 270px; }
+  #info h1 { font-size: 16px; margin: 0 0 2px 0; }
+  #info .sub { font-size: 12px; color: #c9b89c; margin-bottom: 10px; }
+  #info .proto { display: inline-block; font-size: 11px; color: #e8c9a6; border: 1px solid rgba(232, 201, 166, 0.45); border-radius: 4px; padding: 2px 6px; margin-bottom: 8px; }
+  #info .proto a { color: #f3d9b8; }
+  #info .views { font-size: 12px; margin: -6px 0 10px; }
+  #info .views a { color: #f3d9b8; }
+  #info .row { display: flex; justify-content: space-between; padding: 2px 0; }
+  #info .row b { font-weight: 600; }
+  #clock { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  #info label { display: block; margin-top: 6px; }
+  #info select { font: inherit; }
+  #notes { font-size: 11px; color: #c9b89c; margin-top: 10px; line-height: 1.35; }
+  #lakeNote { font-size: 12px; color: #f0e2cc; margin-top: 6px; line-height: 1.35; }
+  #lakeNote b { color: #ffffff; }
+  #status { font-size: 11px; color: #c9b89c; margin-top: 6px; font-family: Consolas, monospace; }
+  #viewInfo { font-size: 11px; color: #a8987f; margin-top: 4px; font-family: Consolas, monospace; }
+  #timebar { left: 50%; transform: translateX(-50%); bottom: 16px; display: flex; align-items: center; gap: 10px; width: min(760px, calc(100% - 340px)); }
+  #timebar button { background: #8a4b1c; color: #fff; border: 0; border-radius: 5px; padding: 6px 12px; font: inherit; cursor: pointer; min-width: 64px; }
+  #timebar input[type=range] { flex: 1; }
+  #credit { position: absolute; right: 6px; bottom: 4px; z-index: 10; font-size: 10.5px; color: #333; background: rgba(255, 255, 255, 0.75); padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="info" class="panel">
+  <div class="proto" id="proto">An illustrative reconstruction · <a href="case-study.html">sources and method in the case study</a></div>
+  <h1>Langtang debris flow, 26 August 2026</h1>
+  <div class="sub">From the collapse to Gaidakot, on 3D terrain</div>
+  <div class="views"><a href="index.html">2D map</a> · <a href="cesium.html">3D globe</a> · 3D terrain</div>
+  <div id="clock">08:37</div>
+  <div class="row"><span>Front at</span><b id="frontKm">0 km</b></div>
+  <div class="row"><span>Near</span><b id="near">-</b></div>
+  <div class="row"><span>Front speed</span><b id="speed">-</b></div>
+  <div class="row"><span>Flow type</span><b id="stage">-</b></div>
+  <label><input type="checkbox" id="followBox"> Follow the front (slides only; you turn and tilt)</label>
+  <label>Lens <select id="lensSel"><option value="normal">normal</option><option value="long">long</option></select></label>
+  <label><input type="checkbox" id="flowBox"> Flow surface</label>
+  <label id="lakeRow">The days after <select id="lakeSel"><option value="-1">off</option></select></label>
+  <div id="lakeNote"></div>
+  <div id="notes">True heights, no vertical exaggeration. Ground: Mapzen Terrarium elevation (SRTM based, about 30 m) with Esri World Imagery and World Hillshade. The flow surface is baked by notebook 06flowriver: smoothed river bed plus an illustrative depth that falls from 15 m in the gorges to 5 m on the plains (designed, not measured); it is drawn wide and the real terrain hides what lies inside the valley walls. Timing from the same anchors as the 2D map.</div>
+  <div id="status">Loading...</div>
+  <div id="viewInfo"></div>
+</div>
+<div id="timebar" class="panel">
+  <button id="playBtn">Play</button>
+  <input type="range" id="timeSlider" min="0" max="1000" value="0">
+  <select id="rateSel"><option value="5">5x</option><option value="10">10x</option><option value="20">20x</option><option value="40">40x</option><option value="80">80x</option><option value="160">160x</option></select>
+</div>
+<div id="credit">Elevation: Mapzen Terrarium (SRTM, NASA) | Imagery: Esri, Maxar, Earthstar Geographics | River: &copy; OpenStreetMap contributors</div>
+
+<script>
+// ==================== SETTINGS ====================
+const CLOCK_FROM = "08:37"; // <- start of the time bar (Nepal time): the collapse
+const CLOCK_TO = "15:35"; // <- end of the time bar; the front reaches Gaidakot at 15:30
+const START_RATE = 10; // <- playback: event seconds per screen second
+const START_VIEW = { longitude: 85.505, latitude: 28.295, zoom: 13.2, pitch: 62, bearing: 200 }; // <- VISUAL: opening camera (at the collapse; with Follow on it slides with the front)
+const FOLLOW_ON = true; // <- start with Follow the front on
+const CAM_CLEAR_M = 30; // <- Follow: the camera and its line of sight to the front stay at least this high above the ground (m); the view is lifted when needed
+const CAM_CLEAR_SIGHT = 0.85; // <- share of the line from the camera to the front that is kept clear (0 = only the camera itself); the last part is left out because the valley walls beside the flow belong in the view
+const CAM_LIFT_MAX = 800; // <- the view is never lifted more than this (m); a spur right beside the front may still hide it, then tilt steeper
+const CAM_CLEAR_ZOOM = 12; // <- elevation tile zoom used for the check (12: about 30 m pixels here)
+const CAM_LIFT_UP_S = 0.4; // <- VISUAL: time the lift takes to rise to what is needed (seconds, roughly)
+const CAM_LIFT_DOWN_S = 4; // <- VISUAL: time it takes to sink back when the ground falls away (slower, so the view does not bob)
+const LENS_NORMAL_DEG = 36.9; // <- VISUAL: deck.gl's default field of view
+const LENS_LONG_DEG = 16; // <- VISUAL: long lens (flatter, more distant look)
+const RIVER3D_DIR = "data/river3d"; // <- from 06flowriver: index.json and one folder per section (sNN) with flow_height, flow_km, flow_cross and flow_stain
+const CROSS_STEP_M = 0.1; // <- must match CROSS_STEP_M in 06flowriver
+const FLOW_BEHIND_KM = 40; // <- flow sections are loaded from this far behind the front (km); further back they are released to save memory
+const FLOW_AHEAD_KM = 1; // <- and up to this far ahead of it
+const ELEVATION_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"; // <-
+const SATELLITE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"; // <-
+const HILLSHADE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}"; // <-
+const SATELLITE_HILLSHADE = 0.35; // <- VISUAL: extra relief shading on the satellite image
+const SATELLITE_SATURATION = 0.85; // <- VISUAL: 1 = colours as photographed
+const TERRAIN_MAX_ZOOM = 14; // <- ground detail (14 keeps the gorge floor; 15 is sharper but loads more)
+const TERRAIN_MESH_ERROR_M = 2; // <- VISUAL: smaller = finer ground mesh
+const FLOW_MESH_ERROR_M = 1; // <- VISUAL: mesh error of the flow surface
+const ELEVATION_MIN_VALID_M = 0; // <- elevation pixels below this are tile errors (one broken row near km 62.5) and get repaired from their neighbours
+// Flow stages: start km, name, colour (RGB), same as the 2D map
+const STAGES = [];
+STAGES.push([0, "Debris flow", [88, 78, 70]]);
+STAGES.push([21, "Debris flood", [122, 80, 42]]);
+STAGES.push([75, "Muddy flash flood", [178, 136, 82]]);
+const STAGE_BLEND_KM = 8; // <- VISUAL
+const FRONT_COLOR = [214, 186, 146]; // <- VISUAL: churned, lighter colour at the head of the flow
+const FRONT_HEAD_M = 400; // <- VISUAL: length of the lighter head behind the front (m)
+const FLOW_ALPHA = 0.95; // <- VISUAL: flow opacity
+const FLOW_TEXTURE = 0.45; // <- VISUAL: strength of the moving texture on the flow (0 = flat colour)
+const FLOW_TEXTURE_SPEED = 1.0; // <- VISUAL: texture speed as a share of the front speed, at the playback rate (1 = true surface speed); keeps moving in real time when paused
+const FLOW_LIFT_M = 12; // <- VISUAL: the flow is drawn this many metres nearer the camera, so coarse far-away ground tiles do not cover it in narrow gorges
+const FLOW_LIFT_PER_KM = 6; // <- VISUAL: extra lift in metres per km of distance from the camera (far ground tiles are coarser and sit higher in the gorges)
+const FLOW_MASK_MIN = 0.02; // <- the flow is drawn where its texture is at least this wet (0 to 1); far away the texture is averaged with dry ground, and a high value cut narrow stretches into blocks
+const FLOW_ACROSS_BAKED = true; // <- VISUAL: across-river coordinate of the flow texture from flow_cross.png (false: estimated from texture cells, blocky close up)
+const STAIN_ON = true; // <- mud stain on the banks behind the front (strength and reach baked in 05flowsurface)
+const STAIN_COLOR = [122, 100, 76]; // <- VISUAL: colour of the drying mud on the banks
+const STAIN_STRENGTH = 0.8; // <- VISUAL: 0 = no stain, 1 = full mud colour where the bake says full strength
+const STAIN_FADE_M = 300; // <- VISUAL: the stain comes in over this distance behind the front (m)
+const FOAM_COLOR = [226, 216, 196]; // <- VISUAL: churned water and foam on rapids and at the head
+const FOAM_AMOUNT = 0.85; // <- VISUAL: how much foam on the roughest stretches (0 = none)
+const ROUGH_SLOPE_CALM = 15; // <- VISUAL: bed slope (m per km) that counts as calm
+const ROUGH_SLOPE_WILD = 45; // <- VISUAL: bed slope (m per km) that counts as fully rough
+const ROUGH_LIFT_M = 15; // <- VISUAL: where the surface is lifted over a bump in the bed by this much, the flow counts as a rapid
+const ROUGH_BASE = 0.3; // <- VISUAL: roughness everywhere (a debris flood is never smooth)
+const STAGE_COLOR_3D = [[88, 78, 70], [104, 84, 64], [150, 124, 90]]; // <- VISUAL: on the satellite ground the 2D colours read too orange; greyer mud here (same order as STAGES)
+// Front marker and distance trace (for keeping track when zoomed out)
+const MARKER_ON = true; // <- pin and label on the front
+const MARKER_PX = 70; // <- VISUAL: pin height in screen pixels (approximately)
+const MARKER_COLOR = [240, 163, 94]; // <- VISUAL: amber, as in the 2D map
+const TRACE_ON = true; // <- thin line along the river where the flow has been, shown when zoomed out
+const TRACE_ZOOM_FULL = 11.5; // <- VISUAL: trace fully visible at this zoom and below
+const TRACE_ZOOM_NONE = 12.8; // <- VISUAL: trace hidden at this zoom and above
+const TRACE_COLOR = [240, 163, 94]; // <- VISUAL
+const TRACE_WIDTH_PX = 3; // <- VISUAL
+// Debris particles riding on the flow surface (logs and rocks), behind the front
+const PARTICLES_ON = true; // <- show debris particles
+const PARTICLE_COUNT = 2000; // <- number of particles
+const PARTICLE_REACH_KM = 6; // <- particles live within this distance behind the front (km)
+const PARTICLE_SPEED = [0.6, 1.0]; // <- VISUAL: particle speed as a share of the front speed (slowest, fastest)
+const PARTICLE_ACROSS = 0.75; // <- VISUAL: share of the wet width the particles use (keeps them off the banks)
+const PARTICLE_SIZE_M = [1.2, 3.5]; // <- VISUAL: particle radius in metres (smallest, largest)
+const PARTICLE_COLORS = [[52, 40, 30], [70, 55, 40], [190, 178, 155], [150, 138, 118]]; // <- VISUAL: dark logs and pale rocks
+const PARTICLE_ZOOM_FULL = 14.2; // <- VISUAL: particles fully visible at this zoom and above
+const PARTICLE_ZOOM_NONE = 13.0; // <- VISUAL: particles hidden at this zoom and below
+const PARTICLE_ABOVE_M = 0.8; // <- particles float this high above the flow surface (m)
+// The days after: the barrier lake (same dam, outline and captions as the 2D map)
+const LAKE_ON = true; // <- show the "The days after" menu
+const LAKE_DAM = [85.4856, 28.3321]; // <- debris dam where the Chhochen Khola meets the Purepu Tsangpo (OpenStreetMap junction), just north of the border
+// Lake outline traced upstream of the dam along the Purepu / Chusumdo Tsangpo from OpenStreetMap (about 1.2 km long, 0.12 km2; published estimate about 0.1 km2)
+const LAKE_POLY = [[85.48582, 28.3324], [85.48649, 28.33215], [85.48687, 28.33172], [85.4872, 28.3316], [85.48774, 28.33155], [85.48807, 28.33145], [85.48844, 28.33174], [85.48921, 28.33187], [85.48998, 28.33188], [85.49044, 28.33172], [85.49069, 28.33185], [85.49125, 28.33208], [85.49191, 28.33224], [85.49261, 28.33234], [85.4933, 28.33229], [85.49385, 28.33221], [85.49429, 28.33224], [85.49485, 28.3325], [85.49557, 28.33248], [85.49616, 28.33234], [85.49674, 28.3323], [85.49677, 28.33209], [85.49616, 28.33192], [85.49554, 28.33192], [85.4951, 28.33184], [85.49464, 28.3315], [85.49392, 28.33131], [85.49325, 28.3313], [85.49272, 28.33128], [85.49224, 28.33116], [85.49174, 28.331], [85.49125, 28.33076], [85.49046, 28.33051], [85.48978, 28.33069], [85.48933, 28.33068], [85.48891, 28.33065], [85.48828, 28.33035], [85.48748, 28.33052], [85.48682, 28.33067], [85.48615, 28.33107], [85.48588, 28.33155], [85.48547, 28.33178]];
+const LAKE_GROW = 1.5; // <- VISUAL: the water surface is drawn this much larger than the outline (scaled from the dam); the real ground trims it to the valley's shape
+const LAKE_FULL_M = 60; // <- VISUAL: lake level above the lowest ground inside the outline when full (m); the dam was reported at about 60 m high
+const LAKE_COLOR = [92, 124, 126, 230]; // <- VISUAL: grey-green glacial water
+const LAKE_VIEW = { zoom: 14.6, pitch: 55, bearing: 75 }; // <- VISUAL: view chosen from the menu (looking upstream across the dam)
+// Days: label, share of the full level, caption. Sources: Kathmandu Post 27 and 28 Aug, preprint on EarthArXiv (dam size), The Conversation via University of Dayton, Swotah Travel timeline.
+const LAKE_DAYS = [];
+LAKE_DAYS.push(["27 Aug", 0.7, "A lake fills behind the debris dam, about 60 m high. China warns Nepal: about 2 million cubic metres, with more water flowing in."]);
+LAKE_DAYS.push(["28 Aug", 1.0, "The lake overflows. The Bhote Koshi rises again and rescue work is paused."]);
+LAKE_DAYS.push(["30 Aug", 0.2, "The lake is largely empty. It drained gradually, without a second catastrophe."]);
+const LAKE_INTRO = "Debris has dammed the river where the Chhochen Khola meets the Purepu Tsangpo, just north of the border.";
+// Towns, as in the 2D map (name, lon, lat)
+const TOWNS = [];
+TOWNS.push(["Rasuwagadhi", 85.379, 28.276]);
+TOWNS.push(["Timure", 85.375, 28.262]);
+TOWNS.push(["Syabrubesi", 85.343, 28.162]);
+TOWNS.push(["Betrawati", 85.183, 27.970]);
+TOWNS.push(["Trishuli", 85.150, 27.920]);
+TOWNS.push(["Devighat", 85.120, 27.885]);
+TOWNS.push(["Galchhi", 84.990, 27.800]);
+TOWNS.push(["Malekhu", 84.830, 27.818]);
+TOWNS.push(["Muglin", 84.560, 27.855]);
+TOWNS.push(["Devghat", 84.430, 27.745]);
+TOWNS.push(["Gaidakot", 84.400, 27.700]);
+// Timing anchors, same as the 2D map and data/anchors.csv
+const ANCHORS = [];
+ANCHORS.push(["Collapse", "08:37"]);
+ANCHORS.push(["Rasuwagadhi", "08:44"]);
+ANCHORS.push(["Syabrubesi", "08:49"]);
+ANCHORS.push(["Betrawati", "09:20"]);
+ANCHORS.push(["Malekhu", "11:26"]);
+ANCHORS.push(["Muglin", "13:00"]);
+ANCHORS.push(["Gaidakot", "15:30"]);
+const BLEND_KM = 3; // <- how softly speed changes at an anchor, km (same as the 2D map)
+// ==================================================
+
+const $ = id => document.getElementById(id);
+
+// ---------- timing (same method as the 2D map) ----------
+const R = 6371000;
+const LAT0 = 28.05 * Math.PI / 180;
+const MX = R * Math.cos(LAT0) * Math.PI / 180;
+const MY = R * Math.PI / 180;
+function toXY(p) { return [p[0] * MX, p[1] * MY]; }
+function toLL(q) { return [q[0] / MX, q[1] / MY]; }
+function resample(pts, stepM) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const total = cum[cum.length - 1];
+  const out = [];
+  let j = 0;
+  for (let s = 0; s <= total; s += stepM) {
+    while (j < cum.length - 2 && cum[j + 1] < s) j++;
+    const f = (s - cum[j]) / Math.max(cum[j + 1] - cum[j], 1e-9);
+    out.push([pts[j][0] + f * (pts[j + 1][0] - pts[j][0]), pts[j][1] + f * (pts[j + 1][1] - pts[j][1])]);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+const xy = resample(window.RIVER.map(toXY), 100);
+const N = xy.length;
+const S = [0];
+for (let i = 1; i < N; i++) S.push(S[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+const TOTAL_M = S[N - 1];
+function hhmm(str) { const p = str.split(":"); return Number(p[0]) * 3600 + Number(p[1]) * 60; }
+function nearestIndex(lon, lat) {
+  const q = toXY([lon, lat]);
+  let best = 0;
+  let bd = Infinity;
+  for (let i = 0; i < N; i++) {
+    const d = Math.hypot(xy[i][0] - q[0], xy[i][1] - q[1]);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+const START_CLOCK_S = hhmm(ANCHORS[0][1]);
+const ANCH = ANCHORS.map(function (a) {
+  let i = 0;
+  if (a[0] !== "Collapse") {
+    const tw = TOWNS.find(function (x) { return x[0] === a[0]; });
+    i = tw ? nearestIndex(tw[1], tw[2]) : N - 1;
+  }
+  return { name: a[0], s: S[i], t: hhmm(a[1]) - START_CLOCK_S };
+}).sort(function (a, b) { return a.s - b.s; });
+if (ANCH[ANCH.length - 1].s < TOTAL_M) {
+  const k = ANCH.length;
+  const slope = (ANCH[k - 1].t - ANCH[k - 2].t) / (ANCH[k - 1].s - ANCH[k - 2].s);
+  ANCH.push({ name: "end", s: TOTAL_M, t: ANCH[k - 1].t + slope * (TOTAL_M - ANCH[k - 1].s) });
+}
+const AX = ANCH.map(function (a) { return a.s; });
+const AY = ANCH.map(function (a) { return a.t; });
+function legOf(x) { let k = 0; while (k < AX.length - 2 && x > AX[k + 1]) k++; return k; }
+const PACE_RAW = S.map(function (x) { const k = legOf(x); return (AY[k + 1] - AY[k]) / (AX[k + 1] - AX[k]); });
+const HALF = Math.max(1, Math.round(BLEND_KM * 1000 / 100 / 2));
+const PACE = PACE_RAW.map(function (v, i) {
+  let sum = 0;
+  let n = 0;
+  for (let j = Math.max(0, i - HALF); j <= Math.min(N - 1, i + HALF); j++) { sum += PACE_RAW[j]; n++; }
+  return sum / n;
+});
+const T = [0];
+for (let i = 1; i < N; i++) T.push(T[i - 1] + (S[i] - S[i - 1]) * 0.5 * (PACE[i] + PACE[i - 1]));
+(function rescale() {
+  const idx = AX.map(function (x) { let best = 0; for (let i = 0; i < N; i++) { if (Math.abs(S[i] - x) < Math.abs(S[best] - x)) best = i; } return best; });
+  const out = T.slice();
+  for (let k = 0; k < idx.length - 1; k++) {
+    const i0 = idx[k];
+    const i1 = idx[k + 1];
+    const raw = T[i1] - T[i0];
+    const want = AY[k + 1] - AY[k];
+    for (let i = i0; i <= i1; i++) out[i] = AY[k] + (T[i] - T[i0]) * (raw > 0 ? want / raw : 0);
+  }
+  for (let i = 0; i < N; i++) T[i] = out[i];
+})();
+const TOTAL_T = T[N - 1];
+const LL = xy.map(toLL);
+function frontAt(t) {
+  if (t <= 0) return { i: 0, f: 0 };
+  if (t >= TOTAL_T) return { i: N - 2, f: 1 };
+  let lo = 0;
+  let hi = N - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (T[m] <= t) lo = m; else hi = m;
+  }
+  return { i: lo, f: (t - T[lo]) / (T[hi] - T[lo]) };
+}
+function stageColor(km) {
+  let col = STAGES[0][2];
+  for (let k = 1; k < STAGES.length; k++) {
+    const f = Math.min(1, Math.max(0, (km - (STAGES[k][0] - STAGE_BLEND_KM / 2)) / STAGE_BLEND_KM));
+    col = col.map(function (v, j) { return v + (STAGES[k][2][j] - v) * f; });
+  }
+  return col;
+}
+function stageColor3D(km) {
+  let col = STAGE_COLOR_3D[0];
+  for (let k = 1; k < STAGES.length; k++) {
+    const f = Math.min(1, Math.max(0, (km - (STAGES[k][0] - STAGE_BLEND_KM / 2)) / STAGE_BLEND_KM));
+    col = col.map(function (v, j) { return v + (STAGE_COLOR_3D[k][j] - v) * f; });
+  }
+  return col;
+}
+function stageName(km) {
+  let name = STAGES[0][1];
+  STAGES.forEach(function (st) { if (km >= st[0]) name = st[1]; });
+  return name;
+}
+// The notebooks measure km along the river with slightly different metres per degree (about 0.2% shorter).
+// Page km (timing, as in the 2D map) is converted to notebook km for the flow texture and the snapped river line.
+const KM_PAGE = [0];
+const KM_NB = [0];
+for (let i = 1; i < window.RIVER.length; i++) {
+  const a = window.RIVER[i - 1];
+  const b = window.RIVER[i];
+  const lat = (a[1] + b[1]) / 2 * Math.PI / 180;
+  KM_PAGE.push(KM_PAGE[i - 1] + Math.hypot((b[0] - a[0]) * MX, (b[1] - a[1]) * MY) / 1000);
+  KM_NB.push(KM_NB[i - 1] + Math.hypot((b[0] - a[0]) * 111320 * Math.cos(lat), (b[1] - a[1]) * 110540) / 1000);
+}
+const TOWN_KM = TOWNS.map(function (tw) { return { name: tw[0], km: S[nearestIndex(tw[1], tw[2])] / 1000 }; });
+
+const T_FROM = hhmm(CLOCK_FROM) - START_CLOCK_S;
+const T_TO = hhmm(CLOCK_TO) - START_CLOCK_S;
+let tEvent = T_FROM;
+let playing = false;
+let rate = START_RATE;
+let meta = null;
+let follow = FOLLOW_ON;
+let viewState = Object.assign({}, START_VIEW);
+let frontLL = LL[0];
+let frontKm = 0;
+let frontZ = 1000;
+
+$("followBox").checked = FOLLOW_ON;
+$("flowBox").checked = true;
+$("rateSel").value = String(START_RATE);
+
+// ---------- ground tiles ----------
+const ELEVATION_DECODER = { rScaler: 256, gScaler: 1, bScaler: 1 / 256, offset: -32768 };
+const defaultFetch = new deck.TerrainLayer({ id: "probe" }).props.fetch;
+let repairedTiles = 0;
+
+async function loadImage(url, signal) {
+  const r = await fetch(url, { signal });
+  if (!r.ok) {
+    throw new Error("tile " + r.status);
+  }
+  return await createImageBitmap(await r.blob());
+}
+
+// Elevation tiles: Terrarium has a few broken pixel rows (about 7,300 m too low). Pixels below
+// ELEVATION_MIN_VALID_M get the mean of the nearest good pixels above and below in the same column.
+async function repairedElevation(url, ctx) {
+  const r = await fetch(url, { signal: ctx.signal });
+  if (!r.ok) {
+    throw new Error("tile " + r.status);
+  }
+  const blob = await r.blob();
+  const img = await createImageBitmap(blob);
+  const W = img.width;
+  const H = img.height;
+  const c = new OffscreenCanvas(W, H);
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const id = g.getImageData(0, 0, W, H);
+  const p = id.data;
+  const h = new Float32Array(W * H);
+  let bad = 0;
+  for (let q = 0; q < W * H; q++) {
+    h[q] = p[q * 4] * 256 + p[q * 4 + 1] + p[q * 4 + 2] / 256 - 32768;
+    if (h[q] < ELEVATION_MIN_VALID_M) bad++;
+  }
+  let src = blob;
+  if (bad > 0) {
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) {
+        const q = y * W + x;
+        if (h[q] >= ELEVATION_MIN_VALID_M) continue;
+        let up = y - 1;
+        while (up >= 0 && h[up * W + x] < ELEVATION_MIN_VALID_M) up--;
+        let dn = y + 1;
+        while (dn < H && h[dn * W + x] < ELEVATION_MIN_VALID_M) dn++;
+        const a = up >= 0 ? h[up * W + x] : null;
+        const b = dn < H ? h[dn * W + x] : null;
+        const v = a !== null && b !== null ? (a + b) / 2 : (a !== null ? a : (b !== null ? b : 0));
+        const e = v + 32768;
+        const rr = Math.floor(e / 256);
+        const gg = Math.floor(e - rr * 256);
+        p[q * 4] = rr;
+        p[q * 4 + 1] = gg;
+        p[q * 4 + 2] = Math.floor((e - rr * 256 - gg) * 256);
+      }
+    }
+    g.putImageData(id, 0, 0);
+    src = await c.convertToBlob({ type: "image/png" });
+    repairedTiles++;
+  }
+  const objUrl = URL.createObjectURL(src);
+  try {
+    return await defaultFetch(objUrl, ctx);
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+// Texture tiles: satellite x hillshade (as in PF8, without snow: August is monsoon season).
+async function groundFetch(url, ctx) {
+  if (ctx.propName === "elevationData") {
+    return repairedElevation(url, ctx);
+  }
+  if (ctx.propName !== "texture") {
+    return defaultFetch(url, ctx);
+  }
+  const m = url.match(/tile\/(\d+)\/(\d+)\/(\d+)/);
+  const hillUrl = HILLSHADE_URL.replace("{z}", m[1]).replace("{y}", m[2]).replace("{x}", m[3]);
+  const [base, hill] = await Promise.all([loadImage(url, ctx.signal), loadImage(hillUrl, ctx.signal).catch(() => null)]);
+  const W = base.width;
+  const H = base.height;
+  const canvas = new OffscreenCanvas(W, H);
+  const g = canvas.getContext("2d", { willReadFrequently: true });
+  g.drawImage(base, 0, 0);
+  let shade = null;
+  if (hill && SATELLITE_HILLSHADE > 0) {
+    const hc = new OffscreenCanvas(W, H);
+    const hg = hc.getContext("2d", { willReadFrequently: true });
+    hg.drawImage(hill, 0, 0, W, H);
+    shade = hg.getImageData(0, 0, W, H).data;
+  }
+  const img = g.getImageData(0, 0, W, H);
+  const p = img.data;
+  for (let q = 0; q < p.length; q += 4) {
+    let r = p[q];
+    let gg = p[q + 1];
+    let b = p[q + 2];
+    const lum = 0.3 * r + 0.59 * gg + 0.11 * b;
+    r = lum + (r - lum) * SATELLITE_SATURATION;
+    gg = lum + (gg - lum) * SATELLITE_SATURATION;
+    b = lum + (b - lum) * SATELLITE_SATURATION;
+    if (shade) {
+      const sh = 1 - SATELLITE_HILLSHADE + SATELLITE_HILLSHADE * shade[q] / 255;
+      r *= sh;
+      gg *= sh;
+      b *= sh;
+    }
+    p[q] = r;
+    p[q + 1] = gg;
+    p[q + 2] = b;
+  }
+  g.putImageData(img, 0, 0);
+  return canvas.transferToImageBitmap();
+}
+
+// ---------- flow surface shader ----------
+// flow_km.png: R * 256 + G = metres from km_from, B = wet mask. The extension decodes them per pixel,
+// hides everything beyond the front and outside the wet area, and colours the rest.
+const ROUGH_N = 256;
+const FLOW = { params: [0, 0, 0, 0], colA: [0, 0, 0, 1], colB: [0, 0, 0, 1], foam: [0, 0, 0, 0] };
+let ROUGH = null;
+const flowModule = {
+  name: "flow",
+  fs: `
+layout(std140) uniform flowUniforms {
+  vec4 params;
+  vec4 colA;
+  vec4 colB;
+  vec4 foam;
+} flow;
+uniform sampler2D flow_cross;
+`,
+  uniformTypes: { params: "vec4<f32>", colA: "vec4<f32>", colB: "vec4<f32>", foam: "vec4<f32>" }
+};
+const FLOW_GLSL_CONST = "const bool FLOW_ACROSS_BAKED = " + FLOW_ACROSS_BAKED + ";\nconst float CROSS_STEP_M = " + CROSS_STEP_M.toFixed(4) + ";\nconst float CROSS_OFFSET_M = " + (32768 * CROSS_STEP_M).toFixed(4) + ";\nconst float FLOW_MASK_MIN = " + FLOW_MASK_MIN.toFixed(3) + ";\nconst float FOAM_GAIN = " + FOAM_AMOUNT.toFixed(3) + ";\nconst float FLOW_OPACITY = " + FLOW_ALPHA.toFixed(3) + ";\n";
+const FLOW_VS_CONST = "const float FLOW_LIFT_M = " + FLOW_LIFT_M.toFixed(2) + ";\nconst float FLOW_LIFT_PER_KM = " + FLOW_LIFT_PER_KM.toFixed(2) + ";\n";
+const FLOW_INJECT = {
+  "vs:#decl": FLOW_VS_CONST,
+  "vs:DECKGL_FILTER_GL_POSITION": `
+  {
+    vec3 toCam = project.cameraPosition - geometry.position.xyz;
+    float camDist = length(toCam);
+    if (camDist > 0.0) {
+      float lift = min((FLOW_LIFT_M + FLOW_LIFT_PER_KM * camDist / project.commonUnitsPerMeter.z / 1000.0) * project.commonUnitsPerMeter.z, camDist * 0.5);
+      position = project_common_position_to_clipspace(vec4(geometry.position.xyz + toCam / camDist * lift, 1.0));
+    }
+  }
+`,
+  "fs:#decl": FLOW_GLSL_CONST + `
+float flow_hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float flow_noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = flow_hash(i);
+  float b = flow_hash(i + vec2(1.0, 0.0));
+  float c = flow_hash(i + vec2(0.0, 1.0));
+  float d = flow_hash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+`,
+  "fs:DECKGL_FILTER_COLOR": `
+  {
+    float metres = color.r * 255.0 * 256.0 + color.g * 255.0;
+    float behind = flow.params.y - metres;
+    float alongM = metres + flow.params.x;
+    if (color.b < FLOW_MASK_MIN || behind < 0.0) {
+      discard;
+    }
+    float rough = clamp((color.b * 255.0 - 128.0) / 127.0, 0.0, 1.0);
+    float head = 1.0 - smoothstep(0.0, flow.params.w, behind);
+    rough = max(rough, head);
+    float shift = flow.params.z;
+    // Local flow direction: the gradient of the km value, turned from screen space into texture space,
+    // so streaks run along the river and move downstream on every bend.
+    vec2 q = geometry.uv * flow.foam.w;
+    vec2 qx = dFdx(q);
+    vec2 qy = dFdy(q);
+    float mx = dFdx(metres);
+    float my = dFdy(metres);
+    float det = qx.x * qy.y - qx.y * qy.x;
+    vec2 g = abs(det) > 1e-9 ? vec2(qy.y * mx - qx.y * my, -qy.x * mx + qx.x * my) / det : vec2(1.0, 0.0);
+    vec2 along = length(g) > 1e-6 ? normalize(g) : vec2(1.0, 0.0);
+    vec2 across = vec2(-along.y, along.x);
+    float b = dot(q, across) * flow.colB.a;
+    if (FLOW_ACROSS_BAKED) {
+      vec4 cx = texture(flow_cross, geometry.uv);
+      b = (cx.r * 255.0 * 256.0 + cx.g * 255.0) * CROSS_STEP_M - CROSS_OFFSET_M;
+    }
+    // along the river: km itself (metres, smooth); across: baked distance from the river line in metres (or texture cells turned to the local direction)
+    float pxm = max(abs(mx), abs(my));
+    float w1 = 1.0 - smoothstep(0.35, 0.9, pxm / 15.0);
+    float w2 = 1.0 - smoothstep(0.35, 0.9, pxm / 6.0);
+    float w3 = 1.0 - smoothstep(0.35, 0.9, pxm / 3.0);
+    float w0 = 1.0 - smoothstep(0.35, 0.9, pxm / 60.0);
+    float n0 = mix(0.5, flow_noise(vec2((alongM - shift * 0.9) / 150.0, b / 45.0)), w0);
+    float n1 = mix(0.5, flow_noise(vec2((alongM - shift) / 45.0, b / 15.0)), w1);
+    float n2 = mix(0.5, flow_noise(vec2((alongM - shift * (1.0 + 0.3 * rough)) / 15.0, b / 6.0)), w2);
+    float n3 = mix(0.5, flow_noise(vec2((alongM - shift * (1.1 + 0.5 * rough)) / 5.0, b / 3.0)), w3);
+    float n = (n0 * 0.35 + n1 * 0.3 + n2 * 0.2 + n3 * 0.15) - 0.5;
+    vec3 c = mix(flow.colA.rgb, flow.colB.rgb, head * 0.6);
+    c *= 1.0 + n * flow.colA.a * (1.0 + 1.6 * rough);
+    float froth = smoothstep(0.72 - 0.25 * rough, 0.95, n2 * 0.55 + n3 * 0.45 + 0.12 * rough);
+    c = mix(c, flow.foam.rgb, froth * rough * FOAM_GAIN);
+    color = vec4(c, FLOW_OPACITY);
+  }
+`
+};
+// A GPU texture from a section's bitmap (linear, with mipmaps), made on first use and kept with the section
+function sectionTexture(device, sec, kind) {
+  const key = kind + "Tex";
+  if (!sec[key] && sec[kind]) {
+    sec[key] = device.createTexture({ data: sec[kind], mipmaps: true, sampler: { minFilter: "linear", magFilter: "linear", mipmapFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" } });
+    if (sec[key].generateMipmapsWebGL) {
+      sec[key].generateMipmapsWebGL();
+    }
+  }
+  return sec[key];
+}
+// One extension per section (opts.sec): the shader counts metres from the section's start, the uniforms add the offset
+class FlowExtension extends deck.LayerExtension {
+  getShaders() {
+    return { modules: [flowModule], inject: FLOW_INJECT };
+  }
+  draw(params, extension) {
+    const sec = extension.opts.sec;
+    const crossTex = sectionTexture(this.context.device, sec, "cross");
+    const p = [sec.s.km_from * 1000, (frontKmNb - sec.s.km_from) * 1000, FLOW.params[2], FLOW.params[3]];
+    const colB = [FLOW.colB[0], FLOW.colB[1], FLOW.colB[2], sec.s.cell_m];
+    this.setShaderModuleProps({ flow: { params: p, colA: FLOW.colA, colB: colB, foam: FLOW.foam, flow_cross: crossTex } });
+  }
+}
+FlowExtension.extensionName = "FlowExtension";
+
+// ---------- layers (created once; only uniforms change per frame) ----------
+// Mud stain on the ground (banks splashed by the flow), from flow_stain.png. The ground tiles are in Web Mercator
+// world units (0 to 512) with heights in metres; the vertex shader turns them into longitude and latitude and then into
+// the image's coordinates (the bake grid is regular in longitude and latitude, row 0 at the north edge).
+// Two slots: the two loaded sections nearest the view (STAIN.slots, chosen every frame).
+const STAIN = { slots: [null, null], colour: [0, 0, 0, 1] };
+let stainEmpty = null;
+const STAIN_BLOCK = `
+layout(std140) uniform stainUniforms {
+  vec4 bounds0;
+  vec4 params0;
+  vec4 bounds1;
+  vec4 params1;
+  vec4 colour;
+} stain;
+`;
+const stainModule = {
+  name: "stain",
+  vs: STAIN_BLOCK,
+  fs: STAIN_BLOCK + "uniform sampler2D stain_map0;\nuniform sampler2D stain_map1;\n",
+  uniformTypes: { bounds0: "vec4<f32>", params0: "vec4<f32>", bounds1: "vec4<f32>", params1: "vec4<f32>", colour: "vec4<f32>" }
+};
+const STAIN_INJECT = {
+  "vs:#decl": "out vec2 vStainUV0;\nout vec2 vStainUV1;\n",
+  "vs:DECKGL_FILTER_GL_POSITION": `
+  {
+    float sLon = geometry.worldPosition.x / 512.0 * 360.0 - 180.0;
+    float sLat = degrees(2.0 * atan(exp(geometry.worldPosition.y / 512.0 * 6.283185307 - 3.141592654)) - 1.570796327);
+    vStainUV0 = vec2((sLon - stain.bounds0.x) / (stain.bounds0.z - stain.bounds0.x), (stain.bounds0.w - sLat) / (stain.bounds0.w - stain.bounds0.y));
+    vStainUV1 = vec2((sLon - stain.bounds1.x) / (stain.bounds1.z - stain.bounds1.x), (stain.bounds1.w - sLat) / (stain.bounds1.w - stain.bounds1.y));
+  }
+`,
+  "fs:#decl": "in vec2 vStainUV0;\nin vec2 vStainUV1;\n",
+  "fs:DECKGL_FILTER_COLOR": `
+  {
+    float s = 0.0;
+    if (stain.params0.y > 0.0 && vStainUV0.x >= 0.0 && vStainUV0.x <= 1.0 && vStainUV0.y >= 0.0 && vStainUV0.y <= 1.0) {
+      vec4 t = texture(stain_map0, vStainUV0);
+      float metres = t.r * 255.0 * 256.0 + t.g * 255.0;
+      s = max(s, t.b * smoothstep(0.0, stain.params0.z, stain.params0.x - metres) * stain.params0.y);
+    }
+    if (stain.params1.y > 0.0 && vStainUV1.x >= 0.0 && vStainUV1.x <= 1.0 && vStainUV1.y >= 0.0 && vStainUV1.y <= 1.0) {
+      vec4 t = texture(stain_map1, vStainUV1);
+      float metres = t.r * 255.0 * 256.0 + t.g * 255.0;
+      s = max(s, t.b * smoothstep(0.0, stain.params1.z, stain.params1.x - metres) * stain.params1.y);
+    }
+    // keep the satellite detail: the mud takes the ground's light and dark
+    float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+    color.rgb = mix(color.rgb, stain.colour.rgb * (0.55 + 0.9 * lum), s);
+  }
+`
+};
+class StainExtension extends deck.LayerExtension {
+  getShaders() {
+    return { modules: [stainModule], inject: STAIN_INJECT };
+  }
+  draw() {
+    const device = this.context.device;
+    if (!stainEmpty) {
+      stainEmpty = device.createTexture({ data: new Uint8Array([0, 0, 0, 0]), width: 1, height: 1 });
+    }
+    const props = { colour: STAIN.colour };
+    for (let k = 0; k < 2; k++) {
+      const sec = STAIN.slots[k];
+      const tex = sec ? sectionTexture(device, sec, "stain") : null;
+      props["bounds" + k] = sec ? sec.s.bounds : [0, 0, 1, 1];
+      props["params" + k] = sec && tex ? [(frontKmNb - sec.s.km_from) * 1000, STAIN_STRENGTH, STAIN_FADE_M, 0] : [0, 0, 0, 0];
+      props["stain_map" + k] = tex || stainEmpty;
+    }
+    this.setShaderModuleProps({ stain: props });
+  }
+}
+StainExtension.extensionName = "StainExtension";
+const STAIN_EXTENSION = new StainExtension();
+
+const GROUND_MATERIAL = { ambient: 1.0, diffuse: 0.0, shininess: 1, specularColor: [0, 0, 0] };
+let groundLayer = null;
+
+function getGround() {
+  if (!groundLayer) {
+    groundLayer = new deck.TerrainLayer({
+      id: "ground",
+      minZoom: 0,
+      maxZoom: TERRAIN_MAX_ZOOM,
+      elevationDecoder: ELEVATION_DECODER,
+      elevationData: ELEVATION_URL,
+      texture: SATELLITE_URL,
+      meshMaxError: TERRAIN_MESH_ERROR_M,
+      material: GROUND_MATERIAL,
+      fetch: groundFetch,
+      shadowEnabled: false,
+      extensions: STAIN_ON ? [STAIN_EXTENSION] : []
+    });
+  }
+  return groundLayer;
+}
+
+// The flow texture: flow_km.png with the roughness written into the blue channel of wet pixels
+// (128 calm to 255 rough; dry stays 0), so the shader reads mask and roughness from one texel.
+// One fetch function per section, because the section's metres start at its own km_from.
+const flowDefaultFetch = defaultFetch;
+function makeFlowFetch(sec) {
+  return function (url, ctx) {
+    return flowFetch(url, ctx, (sec.s.km_from - meta.km_from) * 1000);
+  };
+}
+async function flowFetch(url, ctx, offsetM) {
+  if (ctx.propName !== "texture" || !ROUGH) {
+    return flowDefaultFetch(url, ctx);
+  }
+  const img = await loadImage(url, ctx.signal);
+  const W = img.width;
+  const H = img.height;
+  const c = new OffscreenCanvas(W, H);
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const id = g.getImageData(0, 0, W, H);
+  const p = id.data;
+  for (let q = 0; q < p.length; q += 4) {
+    if (p[q + 2] < 128) {
+      p[q + 2] = 0;
+      continue;
+    }
+    const metres = p[q] * 256 + p[q + 1] + offsetM;
+    const k = Math.min(ROUGH.values.length - 1, Math.max(0, Math.floor(metres / ROUGH.stepM)));
+    p[q + 2] = 128 + Math.round(ROUGH.values[k] * 127);
+    p[q + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  return c.transferToImageBitmap();
+}
+
+// ---------- flow sections: loaded around the front (and under the view), released far behind it ----------
+const SECTIONS = new Map();
+function sectionUrl(sec, name) {
+  return RIVER3D_DIR + "/" + sec.s.id + "/" + name;
+}
+function loadBitmap(url) {
+  return fetch(url).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+}
+function viewKm() {
+  // km of the river point nearest the centre of the view
+  if (!meta) return 0;
+  const r = meta.river;
+  const c = Math.cos(viewState.latitude * Math.PI / 180);
+  let best = 0;
+  let bd = Infinity;
+  for (let i = 0; i < r.length; i += 2) {
+    const d = Math.pow((r[i][0] - viewState.longitude) * c, 2) + Math.pow(r[i][1] - viewState.latitude, 2);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return r[best][2];
+}
+function updateSections() {
+  if (!meta || !ROUGH) return;
+  const vk = follow ? frontKmNb : viewKm();
+  const lo = Math.min(frontKmNb, vk) - FLOW_BEHIND_KM;
+  const hi = Math.max(frontKmNb, vk) + FLOW_AHEAD_KM;
+  const wanted = new Set();
+  meta.sections.forEach(function (s) {
+    if (s.km_to >= lo && s.km_from <= hi && s.km_from <= frontKmNb + FLOW_AHEAD_KM) wanted.add(s.id);
+  });
+  // release sections no longer wanted
+  SECTIONS.forEach(function (sec, id) {
+    if (wanted.has(id)) return;
+    ["crossTex", "stainTex"].forEach(function (k) { if (sec[k]) { sec[k].destroy(); sec[k] = null; } });
+    ["cross", "stain"].forEach(function (k) { if (sec[k] && sec[k].close) sec[k].close(); });
+    SECTIONS.delete(id);
+  });
+  // start loading new ones
+  wanted.forEach(function (id) {
+    if (SECTIONS.has(id)) return;
+    const s = meta.sections.find(function (x) { return x.id === id; });
+    const sec = { s: s, layer: null, cross: null, stain: null, crossTex: null, stainTex: null };
+    sec.ext = new FlowExtension({ sec: sec });
+    SECTIONS.set(id, sec);
+    loadBitmap(sectionUrl(sec, "flow_cross.png")).then(function (bm) { if (SECTIONS.get(id) === sec) sec.cross = bm; });
+    if (STAIN_ON) {
+      loadBitmap(sectionUrl(sec, "flow_stain.png")).then(function (bm) { if (SECTIONS.get(id) === sec) sec.stain = bm; });
+    }
+  });
+  // stain slots: the two loaded sections nearest the view
+  const ranked = Array.from(SECTIONS.values()).filter(function (sec) { return sec.stain; }).sort(function (a, b) {
+    const da = Math.max(0, a.s.km_from - vk, vk - a.s.km_to);
+    const db = Math.max(0, b.s.km_from - vk, vk - b.s.km_to);
+    return da - db;
+  });
+  STAIN.slots = [ranked[0] || null, ranked[1] || null];
+}
+function flowLayers() {
+  const out = [];
+  const wantFlow = $("flowBox").checked;
+  SECTIONS.forEach(function (sec) {
+    if (!sec.cross) return;
+    if (!sec.layer) {
+      sec.layer = new deck.TerrainLayer({
+        id: "flow-" + sec.s.id,
+        elevationDecoder: ELEVATION_DECODER,
+        elevationData: sectionUrl(sec, "flow_height.png"),
+        texture: sectionUrl(sec, "flow_km.png"),
+        bounds: sec.s.bounds,
+        meshMaxError: FLOW_MESH_ERROR_M,
+        fetch: makeFlowFetch(sec),
+        material: GROUND_MATERIAL,
+        shadowEnabled: false,
+        visible: wantFlow,
+        extensions: [sec.ext]
+      });
+    }
+    if (sec.layer.props.visible !== wantFlow) {
+      sec.layer = sec.layer.clone({ visible: wantFlow });
+    }
+    out.push(sec.layer);
+  });
+  return out;
+}
+
+// Front marker: a pin on the front with a label, drawn on top of everything so it shows through ridges.
+// Distance trace: a thin line along the river behind the front, fading in as you zoom out.
+const ON_TOP = { depthCompare: "always" };
+
+function markerLayers() {
+  const out = [];
+  const mpp = 156543.03 * Math.cos(frontLL[1] * Math.PI / 180) / Math.pow(2, viewState.zoom);
+  const top = frontZ + MARKER_PX * mpp;
+  if (TRACE_ON && meta) {
+    const a = Math.min(1, Math.max(0, (TRACE_ZOOM_NONE - viewState.zoom) / (TRACE_ZOOM_NONE - TRACE_ZOOM_FULL)));
+    if (a > 0.01 && frontKmNb > meta.km_from) {
+      const pts = [];
+      meta.river.forEach(function (p) {
+        if (p[2] >= meta.km_from && p[2] <= frontKmNb) pts.push([p[0], p[1], p[3] + 5]);
+      });
+      pts.push([frontLL[0], frontLL[1], frontZ + 5]);
+      out.push(new deck.PathLayer({ id: "trace", data: [{ path: pts }], getPath: d => d.path, getColor: TRACE_COLOR.concat([Math.round(255 * a)]), getWidth: TRACE_WIDTH_PX, widthUnits: "pixels", capRounded: true, jointRounded: true, parameters: ON_TOP, updateTriggers: { getColor: a } }));
+    }
+  }
+  if (MARKER_ON) {
+    const pin = [{ from: [frontLL[0], frontLL[1], frontZ], to: [frontLL[0], frontLL[1], top] }];
+    out.push(new deck.LineLayer({ id: "pin", data: pin, getSourcePosition: d => d.from, getTargetPosition: d => d.to, getColor: [40, 28, 18, 230], getWidth: 2, widthUnits: "pixels", parameters: ON_TOP }));
+    out.push(new deck.ScatterplotLayer({ id: "pinBase", data: pin, getPosition: d => d.from, getRadius: 4, radiusUnits: "pixels", getFillColor: MARKER_COLOR, stroked: true, getLineColor: [40, 28, 18], lineWidthUnits: "pixels", getLineWidth: 1.5, parameters: ON_TOP }));
+    const label = [{ p: [frontLL[0], frontLL[1], top], text: "Front " + hm(tEvent).slice(0, 5) + "  " + frontKm.toFixed(1) + " km" }];
+    out.push(new deck.TextLayer({ id: "pinLabel", data: label, getPosition: d => d.p, getText: d => d.text, getSize: 13, getColor: [255, 236, 214], getTextAnchor: "middle", getAlignmentBaseline: "bottom", background: true, getBackgroundColor: [28, 22, 16, 225], backgroundPadding: [6, 3], fontFamily: "Segoe UI, Helvetica, Arial, sans-serif", fontWeight: 600, parameters: ON_TOP, updateTriggers: { getText: label[0].text } }));
+  }
+  return out;
+}
+
+// ---------- debris particles ----------
+// Each particle has a position along the river (notebook km), a place across the wet width (-1 to 1), a speed factor,
+// a size and a colour. Positions are recomputed every frame from the river line, its local direction and the wet width
+// in flow_meta.json (river_wet), at the flow surface height. Drawn with the same lift towards the camera as the flow.
+const PART = { n: 0, km: null, u: null, sp: null, ph: null, pos: null, col: null, rad: null, ready: false, nx: null, ny: null };
+let particleLayerData = null;
+
+function initParticles() {
+  if (PART.ready || !meta || !meta.river_wet) return;
+  const n = PARTICLE_COUNT;
+  PART.n = n;
+  PART.km = new Float64Array(n);
+  PART.u = new Float32Array(n);
+  PART.sp = new Float32Array(n);
+  PART.ph = new Float32Array(n);
+  PART.pos = new Float32Array(n * 3);
+  PART.col = new Uint8Array(n * 4);
+  PART.rad = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    PART.km[i] = -1;
+    PART.u[i] = Math.random() * 2 - 1;
+    PART.sp[i] = PARTICLE_SPEED[0] + Math.random() * (PARTICLE_SPEED[1] - PARTICLE_SPEED[0]);
+    PART.ph[i] = Math.random() * 6.283;
+    const c = PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)];
+    PART.col[i * 4] = c[0];
+    PART.col[i * 4 + 1] = c[1];
+    PART.col[i * 4 + 2] = c[2];
+    PART.col[i * 4 + 3] = 255;
+    PART.rad[i] = PARTICLE_SIZE_M[0] + Math.pow(Math.random(), 2) * (PARTICLE_SIZE_M[1] - PARTICLE_SIZE_M[0]);
+  }
+  // unit normal (left bank, looking downstream) at each 100 m river point, in local metres east and north
+  const r = meta.river;
+  PART.nx = new Float32Array(r.length);
+  PART.ny = new Float32Array(r.length);
+  for (let i = 0; i < r.length; i++) {
+    const a = r[Math.max(0, i - 1)];
+    const b = r[Math.min(r.length - 1, i + 1)];
+    const tx = (b[0] - a[0]) * 111320 * Math.cos(b[1] * Math.PI / 180);
+    const ty = (b[1] - a[1]) * 110540;
+    const L = Math.max(Math.hypot(tx, ty), 1e-6);
+    PART.nx[i] = -ty / L;
+    PART.ny[i] = tx / L;
+  }
+  PART.ready = true;
+}
+
+function updateParticles(dt) {
+  initParticles();
+  if (!PART.ready) return;
+  const r = meta.river;
+  const k0 = r[0][2];
+  const step = (r[r.length - 1][2] - k0) / (r.length - 1);
+  const kMin = Math.max(meta.km_from, frontKmNb - PARTICLE_REACH_KM);
+  const adv = frontSpeedMs * (playing ? rate : 1) * dt / 1000;
+  const t = performance.now() / 1000;
+  for (let i = 0; i < PART.n; i++) {
+    let k = PART.km[i] + adv * PART.sp[i];
+    if (PART.km[i] < 0 || k > frontKmNb || k < kMin) {
+      // start again somewhere behind the front, more of them near the head
+      k = frontKmNb - Math.pow(Math.random(), 1.6) * (frontKmNb - kMin);
+    }
+    PART.km[i] = k;
+    const f = Math.min(r.length - 1.001, Math.max(0, (k - k0) / step));
+    const j = Math.floor(f);
+    const w = f - j;
+    const a = r[j];
+    const b = r[j + 1];
+    const lon = a[0] + (b[0] - a[0]) * w;
+    const lat = a[1] + (b[1] - a[1]) * w;
+    const z = a[3] + (b[3] - a[3]) * w;
+    const wa = meta.river_wet[j];
+    const wb = meta.river_wet[j + 1];
+    const lo = wa[0] + (wb[0] - wa[0]) * w;
+    const hi = wa[1] + (wb[1] - wa[1]) * w;
+    // slow sideways drift so they do not move in straight lines
+    const uu = Math.max(-1, Math.min(1, PART.u[i] + 0.15 * Math.sin(t * 0.7 + PART.ph[i])));
+    const c = (lo + hi) / 2 + uu * (hi - lo) / 2 * PARTICLE_ACROSS;
+    const nx = PART.nx[j] + (PART.nx[j + 1] - PART.nx[j]) * w;
+    const ny = PART.ny[j] + (PART.ny[j + 1] - PART.ny[j]) * w;
+    PART.pos[i * 3] = lon + nx * c / (111320 * Math.cos(lat * Math.PI / 180));
+    PART.pos[i * 3 + 1] = lat + ny * c / 110540;
+    PART.pos[i * 3 + 2] = z + PARTICLE_ABOVE_M;
+  }
+  particleLayerData = { length: PART.n, attributes: { getPosition: { value: PART.pos, size: 3 }, getFillColor: { value: PART.col, size: 4, normalized: true }, getRadius: { value: PART.rad, size: 1 } } };
+}
+
+// The same lift towards the camera as the flow, but only in depth (x and y stay, so the round particles keep their shape)
+const PARTICLE_INJECT = {
+  "vs:#decl": FLOW_VS_CONST,
+  "vs:DECKGL_FILTER_GL_POSITION": `
+  {
+    vec3 toCam = project.cameraPosition - geometry.position.xyz;
+    float camDist = length(toCam);
+    if (camDist > 0.0) {
+      float lift = min((FLOW_LIFT_M + FLOW_LIFT_PER_KM * camDist / project.commonUnitsPerMeter.z / 1000.0) * project.commonUnitsPerMeter.z, camDist * 0.5);
+      vec4 lifted = project_common_position_to_clipspace(vec4(geometry.position.xyz + toCam / camDist * lift, 1.0));
+      position.z = lifted.z / lifted.w * position.w;
+    }
+  }
+`
+};
+class ParticleLiftExtension extends deck.LayerExtension {
+  getShaders() {
+    return { inject: PARTICLE_INJECT };
+  }
+}
+ParticleLiftExtension.extensionName = "ParticleLiftExtension";
+const PARTICLE_LIFT_EXTENSION = new ParticleLiftExtension();
+
+function particleLayers() {
+  if (!PARTICLES_ON || !particleLayerData || !$("flowBox").checked) return [];
+  const z = viewState.zoom;
+  const op = Math.max(0, Math.min(1, (z - PARTICLE_ZOOM_NONE) / (PARTICLE_ZOOM_FULL - PARTICLE_ZOOM_NONE)));
+  return [new deck.ScatterplotLayer({
+    id: "particles",
+    data: particleLayerData,
+    radiusUnits: "meters",
+    radiusMinPixels: 0.8,
+    radiusMaxPixels: 6,
+    billboard: true,
+    stroked: false,
+    opacity: op,
+    visible: op > 0.01,
+    pickable: false,
+    extensions: [PARTICLE_LIFT_EXTENSION]
+  })];
+}
+
+// ---------- the days after: barrier lake ----------
+// A flat water surface at the lake level, drawn LAKE_GROW times larger than the OpenStreetMap outline (scaled from the
+// dam, so it reaches upstream, not past the dam); the real ground hides everything above the water line.
+let lakeDay = -1;
+let lakeBase = null;
+const LAKE_CENTRE = (function () { let x = 0; let y = 0; LAKE_POLY.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / LAKE_POLY.length, y / LAKE_POLY.length]; })();
+function insidePoly(p, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+async function findLakeBase() {
+  // lowest ground inside the outline, from zoom 14 Terrarium tiles
+  const z = 14;
+  const n = Math.pow(2, z);
+  const xs = LAKE_POLY.map(function (q) { return q[0]; });
+  const ys = LAKE_POLY.map(function (q) { return q[1]; });
+  const tileOf = function (lon, lat) {
+    const r = lat * Math.PI / 180;
+    return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
+  };
+  const cache = {};
+  let low = Infinity;
+  for (let lat = Math.min.apply(null, ys); lat <= Math.max.apply(null, ys); lat += 0.00005) {
+    for (let lon = Math.min.apply(null, xs); lon <= Math.max.apply(null, xs); lon += 0.00005) {
+      if (!insidePoly([lon, lat], LAKE_POLY)) continue;
+      const t = tileOf(lon, lat);
+      const key = Math.floor(t[0]) + "/" + Math.floor(t[1]);
+      if (!cache[key]) {
+        const img = await loadImage(ELEVATION_URL.replace("{z}", z).replace("{x}", Math.floor(t[0])).replace("{y}", Math.floor(t[1])));
+        const c = new OffscreenCanvas(img.width, img.height);
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        cache[key] = { w: img.width, p: g.getImageData(0, 0, img.width, img.height).data };
+      }
+      const tl = cache[key];
+      const px = Math.min(tl.w - 1, Math.floor((t[0] - Math.floor(t[0])) * tl.w));
+      const py = Math.min(tl.w - 1, Math.floor((t[1] - Math.floor(t[1])) * tl.w));
+      const q = (py * tl.w + px) * 4;
+      const h = tl.p[q] * 256 + tl.p[q + 1] + tl.p[q + 2] / 256 - 32768;
+      if (h >= ELEVATION_MIN_VALID_M && h < low) low = h;
+    }
+  }
+  return low;
+}
+function lakeLevel() {
+  return lakeBase === null || lakeDay < 0 ? null : lakeBase + LAKE_FULL_M * LAKE_DAYS[lakeDay][1];
+}
+function lakeLayers() {
+  const level = lakeLevel();
+  if (level === null) return [];
+  const poly = LAKE_POLY.map(function (q) { return [LAKE_DAM[0] + (q[0] - LAKE_DAM[0]) * LAKE_GROW, LAKE_DAM[1] + (q[1] - LAKE_DAM[1]) * LAKE_GROW, level]; });
+  const out = [];
+  out.push(new deck.SolidPolygonLayer({ id: "lake", data: [{ polygon: poly }], getPolygon: d => d.polygon, getFillColor: LAKE_COLOR, extruded: false, updateTriggers: { getPolygon: level }, extensions: [PARTICLE_LIFT_EXTENSION] }));
+  const labels = [{ p: [LAKE_DAM[0], LAKE_DAM[1], level + 40], t: "debris dam" }, { p: [LAKE_CENTRE[0] + 0.003, LAKE_CENTRE[1], level + 40], t: LAKE_DAYS[lakeDay][1] > 0.3 ? "barrier lake" : "" }];
+  out.push(new deck.TextLayer({ id: "lakeLabels", data: labels, getPosition: d => d.p, getText: d => d.t, getSize: 13, getColor: [255, 236, 214], background: true, getBackgroundColor: [28, 22, 16, 200], backgroundPadding: [5, 2], fontFamily: "Segoe UI, Helvetica, Arial, sans-serif", fontWeight: 600, parameters: ON_TOP, updateTriggers: { getText: lakeDay, getPosition: level } }));
+  return out;
+}
+
+function layers() {
+  const out = [getGround()].concat(flowLayers());
+  return out.concat(particleLayers(), lakeLayers(), markerLayers());
+}
+
+const lighting = new deck.LightingEffect({ ambient: new deck.AmbientLight({ color: [255, 255, 255], intensity: 1.0 }) });
+
+function makeView() {
+  const fovy = $("lensSel").value === "long" ? LENS_LONG_DEG : LENS_NORMAL_DEG;
+  return new deck.MapView({ id: "map", controller: true, fovy: fovy });
+}
+
+const deckgl = new deck.Deck({
+  parent: $("map"),
+  views: makeView(),
+  viewState: viewState,
+  effects: [lighting],
+  layers: layers(),
+  onViewStateChange: function (e) {
+    const moved = Math.abs(e.viewState.longitude - viewState.longitude) + Math.abs(e.viewState.latitude - viewState.latitude) > 1e-7;
+    if (follow && moved && e.interactionState && e.interactionState.isDragging && !e.interactionState.isRotating) {
+      follow = false;
+      $("followBox").checked = false;
+    }
+    viewState = Object.assign({}, e.viewState);
+    if (follow) {
+      placeOnFront();
+    }
+    deckgl.setProps({ viewState: viewState });
+    showView();
+  }
+});
+
+// ---------- front, camera and panel ----------
+
+// Ground height for the camera check, from Terrarium tiles at CAM_CLEAR_ZOOM (loaded on demand, kept).
+const camTiles = new Map();
+function camGroundAt(lon, lat, centre) {
+  const n = Math.pow(2, CAM_CLEAR_ZOOM);
+  const fx = (lon + 180) / 360 * n;
+  const r = lat * Math.PI / 180;
+  const fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+  const tx = Math.floor(fx);
+  const ty = Math.floor(fy);
+  const key = tx + "/" + ty;
+  const t = camTiles.get(key);
+  if (t === undefined) {
+    camTiles.set(key, null);
+    const url = ELEVATION_URL.replace("{z}", CAM_CLEAR_ZOOM).replace("{x}", tx).replace("{y}", ty);
+    loadImage(url).then(function (img) {
+      const c = new OffscreenCanvas(img.width, img.height);
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const p = g.getImageData(0, 0, img.width, img.height).data;
+      const h = new Float32Array(img.width * img.height);
+      for (let q = 0; q < h.length; q++) {
+        h[q] = p[q * 4] * 256 + p[q * 4 + 1] + p[q * 4 + 2] / 256 - 32768;
+      }
+      camTiles.set(key, { w: img.width, h: h });
+    }).catch(function () { camTiles.delete(key); });
+    return null;
+  }
+  if (t === null) return null;
+  if (centre) {
+    // bilinear height at the point (for the line of sight)
+    const x = (fx - tx) * t.w - 0.5;
+    const y = (fy - ty) * t.w - 0.5;
+    const i = Math.min(t.w - 2, Math.max(0, Math.floor(x)));
+    const j = Math.min(t.w - 2, Math.max(0, Math.floor(y)));
+    const a = Math.min(1, Math.max(0, x - i));
+    const b = Math.min(1, Math.max(0, y - j));
+    const H = t.h;
+    const w = t.w;
+    return (H[j * w + i] * (1 - a) + H[j * w + i + 1] * a) * (1 - b) + (H[(j + 1) * w + i] * (1 - a) + H[(j + 1) * w + i + 1] * a) * b;
+  }
+  const px = Math.min(t.w - 1, Math.max(0, Math.floor((fx - tx) * t.w)));
+  const py = Math.min(t.w - 1, Math.max(0, Math.floor((fy - ty) * t.w)));
+  let best = -1e9;
+  // under the camera: highest of the 3 x 3 pixels around the point (the ground mesh can sit a little higher than one pixel)
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const xx = Math.min(t.w - 1, Math.max(0, px + dx));
+      const yy = Math.min(t.w - 1, Math.max(0, py + dy));
+      const v = t.h[yy * t.w + xx];
+      if (v >= ELEVATION_MIN_VALID_M && v > best) best = v;
+    }
+  }
+  return best > -1e9 ? best : null;
+}
+
+// Follow camera lift: deck.gl puts the camera behind and above the front; in deep gorges that point can lie inside
+// a ridge, or a spur can hide the front. Raise the whole view (target and camera together; heading, tilt and zoom
+// unchanged) just enough to keep the camera and the first CAM_CLEAR_SIGHT of its line of sight to the front
+// CAM_CLEAR_M above the ground, up to CAM_LIFT_MAX.
+let camLift = 0;
+let camLiftTarget = 0;
+function updateCamLift(dt) {
+  const vps = deckgl.getViewports();
+  if (!vps.length) return;
+  const vp = vps[0];
+  const cam = vp.unprojectPosition(vp.cameraPosition);
+  // camera height without the current lift; lifting by L raises the camera by L, so a point a share f along
+  // the line from the camera to the front (at the flow surface) rises by L * (1 - f)
+  const camZ0 = cam[2] - camLift;
+  let need = 0;
+  let known = 0;
+  const steps = 24;
+  for (let k = 0; k <= steps; k++) {
+    const f = k / steps * CAM_CLEAR_SIGHT;
+    const lon = cam[0] + (frontLL[0] - cam[0]) * f;
+    const lat = cam[1] + (frontLL[1] - cam[1]) * f;
+    const z0 = camZ0 + (frontZ - camZ0) * f;
+    const g = k === 0 ? camGroundAt(lon, lat) : camGroundAt(lon, lat, true);
+    if (g === null) continue;
+    known++;
+    need = Math.max(need, (g + CAM_CLEAR_M - z0) / (1 - f));
+  }
+  if (known === 0) return;
+  camLiftTarget = Math.min(CAM_LIFT_MAX, need);
+  const ease = 1 - Math.exp(-dt / (camLiftTarget > camLift ? CAM_LIFT_UP_S : CAM_LIFT_DOWN_S));
+  camLift += (camLiftTarget - camLift) * ease;
+  if (camLift < 0.5 && camLiftTarget === 0) camLift = 0;
+}
+
+function surfaceAtKm(km) {
+  if (!meta) return 1000;
+  const r = meta.river;
+  if (km <= r[0][2]) return r[0][3];
+  if (km >= r[r.length - 1][2]) return r[r.length - 1][3];
+  let lo = 0;
+  let hi = r.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (r[m][2] <= km) lo = m; else hi = m;
+  }
+  const f = (km - r[lo][2]) / (r[hi][2] - r[lo][2]);
+  return r[lo][3] + (r[hi][3] - r[lo][3]) * f;
+}
+
+function placeOnFront() {
+  viewState.longitude = frontLL[0];
+  viewState.latitude = frontLL[1];
+  viewState.position = [0, 0, frontZ + camLift];
+}
+
+function hm(t) {
+  const s = Math.round(START_CLOCK_S + t);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+}
+
+let frontKmNb = 0;
+let frontSpeedMs = 15;
+let flowShift = 0; // metres the flow texture has moved downstream
+
+function updateFront() {
+  const fr = frontAt(tEvent);
+  const a = LL[fr.i];
+  const b = LL[Math.min(fr.i + 1, N - 1)];
+  frontLL = [a[0] + (b[0] - a[0]) * fr.f, a[1] + (b[1] - a[1]) * fr.f];
+  const sM = S[fr.i] + (S[Math.min(fr.i + 1, N - 1)] - S[fr.i]) * fr.f;
+  frontKm = sM / 1000;
+  frontKmNb = interp(KM_PAGE, KM_NB, frontKm);
+  frontZ = surfaceAtKm(frontKmNb);
+  if (meta && frontKmNb >= meta.river[0][2] && frontKmNb <= meta.river[meta.river.length - 1][2]) {
+    frontLL = [interp(meta.rkm, meta.rlon, frontKmNb), interp(meta.rkm, meta.rlat, frontKmNb)];
+  }
+  const i0 = Math.max(0, fr.i - 3);
+  const i1 = Math.min(N - 1, fr.i + 3);
+  const v = (S[i1] - S[i0]) / Math.max(T[i1] - T[i0], 1e-6) * 3.6;
+  $("clock").textContent = hm(tEvent);
+  $("frontKm").textContent = frontKm.toFixed(1) + " km";
+  $("speed").textContent = Math.round(v) + " km/h";
+  frontSpeedMs = v / 3.6;
+  $("stage").textContent = stageName(frontKm);
+  let near = TOWN_KM[0];
+  TOWN_KM.forEach(function (tw) { if (Math.abs(tw.km - frontKm) < Math.abs(near.km - frontKm)) near = tw; });
+  const dk = frontKm - near.km;
+  $("near").textContent = near.name + (Math.abs(dk) < 0.5 ? "" : (dk < 0 ? " (" + (-dk).toFixed(1) + " km before)" : " (" + dk.toFixed(1) + " km past)"));
+  if (meta) {
+    const sc = stageColor3D(frontKm);
+    FLOW.params = [0, 0, flowShift, FRONT_HEAD_M];
+    FLOW.colA = [sc[0] / 255, sc[1] / 255, sc[2] / 255, FLOW_TEXTURE];
+    FLOW.colB = [FRONT_COLOR[0] / 255, FRONT_COLOR[1] / 255, FRONT_COLOR[2] / 255, 0];
+    FLOW.foam = [FOAM_COLOR[0] / 255, FOAM_COLOR[1] / 255, FOAM_COLOR[2] / 255, meta.grid_px];
+    STAIN.colour = [STAIN_COLOR[0] / 255, STAIN_COLOR[1] / 255, STAIN_COLOR[2] / 255, 1];
+  }
+  $("timeSlider").value = String(Math.round((tEvent - T_FROM) / (T_TO - T_FROM) * 1000));
+}
+
+function showView() {
+  $("viewInfo").textContent = "view: " + viewState.longitude.toFixed(4) + ", " + viewState.latitude.toFixed(4) + ", z " + viewState.zoom.toFixed(2) + ", pitch " + viewState.pitch.toFixed(0) + ", bearing " + viewState.bearing.toFixed(0) + ", " + $("lensSel").value + (follow && camLift >= 1 ? ", camera lifted " + Math.round(camLift) + " m" : "");
+}
+
+// ---------- loop, with an fps counter for testing ----------
+let lastMs = performance.now();
+let frames = 0;
+let fpsT0 = performance.now();
+let fps = 0;
+
+// One frame. tick() wraps it so that an error in one frame (seen once on a cold first load: "deck.gl: assertion failed")
+// does not stop the animation loop; after FRAME_ERRORS_RESET errors in a row the cached layers are rebuilt.
+const FRAME_ERRORS_RESET = 3;
+let frameErrors = 0;
+function tick(now) {
+  try {
+    frame(now);
+    frameErrors = 0;
+  } catch (e) {
+    frameErrors++;
+    console.warn("frame error " + frameErrors + ": " + e.message);
+    if (frameErrors === FRAME_ERRORS_RESET) {
+      groundLayer = null;
+      SECTIONS.forEach(function (sec) { sec.layer = null; });
+      console.warn("layers rebuilt after repeated frame errors");
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastMs) / 1000);
+  lastMs = now;
+  flowShift += frontSpeedMs * FLOW_TEXTURE_SPEED * (playing ? rate : 1) * dt;
+  if (flowShift > 1e6) flowShift -= 1e6;
+  if (playing) {
+    tEvent += dt * rate;
+    if (tEvent >= T_TO) {
+      tEvent = T_TO;
+      playing = false;
+      $("playBtn").textContent = "Play";
+    }
+  }
+  updateFront();
+  updateSections();
+  updateParticles(dt);
+  if (follow) {
+    updateCamLift(dt);
+    placeOnFront();
+  }
+  deckgl.setProps({ viewState: Object.assign({}, viewState), layers: layers() });
+  frames++;
+  if (now - fpsT0 > 1000) {
+    fps = frames * 1000 / (now - fpsT0);
+    frames = 0;
+    fpsT0 = now;
+    $("status").textContent = (meta ? "" : "flow surface loading; ") + Math.round(fps) + " fps; sections " + Array.from(SECTIONS.keys()).join(" ") + (repairedTiles ? "; repaired elevation tiles: " + repairedTiles : "") + (roughStats ? "; roughness mean " + roughStats.mean.toFixed(2) : "");
+    showView();
+  }
+}
+
+$("playBtn").onclick = function () {
+  if (tEvent >= T_TO) tEvent = T_FROM;
+  playing = !playing;
+  $("playBtn").textContent = playing ? "Pause" : "Play";
+};
+$("timeSlider").oninput = function () {
+  tEvent = T_FROM + Number($("timeSlider").value) / 1000 * (T_TO - T_FROM);
+};
+$("rateSel").onchange = function () { rate = Number($("rateSel").value); };
+$("followBox").onchange = function () { follow = $("followBox").checked; };
+if (LAKE_ON) {
+  LAKE_DAYS.forEach(function (d, i) {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = d[0];
+    $("lakeSel").appendChild(o);
+  });
+  findLakeBase().then(function (h) { lakeBase = h; }).catch(function () { lakeBase = null; });
+} else {
+  $("lakeRow").style.display = "none";
+}
+$("lakeSel").onchange = function () {
+  const prev = lakeDay;
+  lakeDay = Number($("lakeSel").value);
+  if (lakeDay < 0) {
+    $("lakeNote").textContent = "";
+    return;
+  }
+  $("lakeNote").innerHTML = "<b>" + LAKE_DAYS[lakeDay][0] + ".</b> " + (prev < 0 ? LAKE_INTRO + " " : "") + LAKE_DAYS[lakeDay][2];
+  // one move to the lake, chosen by the user (Follow is switched off; heading and tilt stay free afterwards)
+  if (prev < 0) {
+    follow = false;
+    $("followBox").checked = false;
+    viewState = Object.assign({}, viewState, { longitude: LAKE_CENTRE[0] - 0.004, latitude: LAKE_CENTRE[1], zoom: LAKE_VIEW.zoom, pitch: LAKE_VIEW.pitch, bearing: LAKE_VIEW.bearing, position: [0, 0, lakeBase === null ? 3500 : lakeBase] });
+  }
+};
+$("lensSel").onchange = function () { deckgl.setProps({ views: makeView() }); showView(); };
+
+// Roughness along the stretch (0 calm to 1 rough), ROUGH_N steps: bed slope from the baked profile,
+// plus rapids where the baked surface was lifted over a bump in the bed.
+function buildRoughness() {
+  const pk = meta.profile_km;
+  const pb = meta.profile_bed;
+  const r = meta.river;
+  const lenM = (meta.km_to - meta.km_from) * 1000;
+  const nR = Math.max(ROUGH_N, Math.ceil(lenM / 100));
+  const stepM = lenM / nR;
+  const vals = [];
+  const dk = meta.depth_km.map(function (d) { return d[0]; });
+  const dv = meta.depth_km.map(function (d) { return d[1]; });
+  for (let i = 0; i < nR; i++) {
+    const km = meta.km_from + (i + 0.5) * stepM / 1000;
+    const a = interp(pk, pb, km - 0.3);
+    const b = interp(pk, pb, km + 0.3);
+    const slope = (a - b) / 0.6;
+    const bed = interp(pk, pb, km);
+    const surf = interp(r.map(function (x) { return x[2]; }), r.map(function (x) { return x[3]; }), km);
+    const lift = Math.max(0, surf - bed - interp(dk, dv, km));
+    const fromSlope = (slope - ROUGH_SLOPE_CALM) / (ROUGH_SLOPE_WILD - ROUGH_SLOPE_CALM);
+    vals.push(Math.min(1, Math.max(ROUGH_BASE, ROUGH_BASE + fromSlope * (1 - ROUGH_BASE), lift / ROUGH_LIFT_M)));
+  }
+  const smooth = vals.map(function (v, i) {
+    let sum = 0;
+    let n = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(nR - 1, i + 2); j++) { sum += vals[j]; n++; }
+    return sum / n;
+  });
+  ROUGH = { values: smooth, stepM: stepM };
+  roughStats = { mean: smooth.reduce(function (a, b) { return a + b; }, 0) / nR, max: Math.max.apply(null, smooth) };
+}
+let roughStats = null;
+function interp(xs, ys, x) {
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
+  let lo = 0;
+  let hi = xs.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (xs[m] <= x) lo = m; else hi = m;
+  }
+  return ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / (xs[hi] - xs[lo]);
+}
+
+fetch(RIVER3D_DIR + "/index.json").then(r => r.json()).then(function (m) {
+  meta = m;
+  meta.rkm = m.river.map(function (x) { return x[2]; });
+  meta.rlon = m.river.map(function (x) { return x[0]; });
+  meta.rlat = m.river.map(function (x) { return x[1]; });
+  buildRoughness();
+  if (m.cross_step_m !== undefined && Math.abs(m.cross_step_m - CROSS_STEP_M) > 1e-9) {
+    console.warn("CROSS_STEP_M " + CROSS_STEP_M + " does not match index.json cross_step_m " + m.cross_step_m);
+  }
+});
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
